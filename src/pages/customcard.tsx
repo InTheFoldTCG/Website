@@ -181,100 +181,79 @@ export default function CustomCard() {
     e.preventDefault();
     setIsSubmitting(true);
 
-    const primaryPrice = cardBase + (hasHolo ? ADDON_PRICE : 0) + (hasHolder && !isSlab ? ADDON_PRICE : 0);
-    const duplicatePrice = duplicateBase + (dupHolo ? ADDON_PRICE : 0) + (dupHolder && !dupIsSlab ? ADDON_PRICE : 0);
 
     const sendData = async (fileData = "", fileName = "", mimeType = "") => {
       try {
         const orderId = `ITF-${Math.floor(100000 + Math.random() * 900000)}`;
 
-        const baseRow = {
+        // ONE order = ONE row in the sheet. These summaries are what you read at the table.
+        const styleLabel = cardType === "basic" ? "1/2 Art" : "Full Art";
+        const finish = (slab: boolean, holo: boolean, holder: boolean) =>
+          [slab ? "Slab" : "Card", holo ? "Holo" : "", holder && !slab ? "Magnetic Holder" : ""]
+            .filter(Boolean)
+            .join(" + ");
+        const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+        // Every charge, so the total can be checked at a glance
+        const lines: { label: string; price: number }[] = [];
+        if (isSticker) {
+          lines.push({ label: "Sticker Sheet", price: STICKER_SHEET_PRICE });
+          if (stickerQty > 0) {
+            lines.push({ label: plural(stickerQty, "extra sheet"), price: stickerQty * EXTRA_STICKER_SHEET_PRICE });
+          }
+        } else {
+          lines.push({ label: isSlab ? "Slab" : "Card", price: cardBase });
+          if (hasHolo) lines.push({ label: "Holo", price: ADDON_PRICE });
+          if (hasHolder && !isSlab) lines.push({ label: "Magnetic Holder", price: ADDON_PRICE });
+          if (hasDuplicate) {
+            lines.push({ label: dupIsSlab ? "Duplicate Slab" : "Duplicate Card", price: duplicateBase });
+            if (dupHolo) lines.push({ label: "Duplicate Holo", price: ADDON_PRICE });
+            if (dupHolder && !dupIsSlab) lines.push({ label: "Duplicate Holder", price: ADDON_PRICE });
+          }
+          if (bundle) {
+            lines.push({ label: "Sticker Sheet (bundle)", price: STICKER_ADDON_PRICE });
+            if (stickerQty > 0) {
+              lines.push({ label: plural(stickerQty, "extra sticker sheet"), price: stickerQty * EXTRA_STICKER_SHEET_PRICE });
+            }
+          }
+        }
+        const breakdown = lines.map((l) => `${l.label} $${l.price}`).join(" + ");
+
+        // Total sticker sheets in the order (the sheet itself on a sticker order, the bundle sheet on a card order)
+        const stickerSheets = isSticker || bundle ? 1 + stickerQty : 0;
+
+        const order = {
+          version: 2,
           orderId: orderId,
           customerName: customerName,
           customerPhone: customerPhone,
+          orderType: isSticker ? "Sticker Sheet" : "Custom Card",
           cardName: cardName,
           attackName: attackName,
+          pokemonType: pokemonType,
+          cardSummary: isSticker ? "Stickers only (no card)" : `${styleLabel}: ${finish(isSlab, hasHolo, hasHolder)}`,
+          duplicateSummary: !isSticker && hasDuplicate ? finish(dupIsSlab, dupHolo, dupHolder) : "",
+          stickerSummary:
+            stickerSheets > 0
+              ? isSticker
+                ? `${plural(stickerSheets, "sheet")} (${styleLabel})`
+                : plural(stickerSheets, "sheet")
+              : "",
+          breakdown: breakdown,
           orderTotal: totalPrice,
           fileData: fileData,
           fileName: fileName,
           mimeType: mimeType
         };
 
-        // One row per line item, all sharing the same order number and photo
-        const rows: Record<string, unknown>[] = [];
+        console.log("ORDER BEING SENT:", order);
 
-        if (isSticker) {
-          const stickerStyle = `Sticker Sheet (${cardType})`;
-
-          rows.push({
-            ...baseRow,
-            cardType: stickerStyle,
-            pokemonType: pokemonType,
-            holoAddon: "No",
-            holderAddon: "No",
-            totalPrice: `Sticker Sheet`,
-            itemPrice: STICKER_SHEET_PRICE,
-          });
-        } else {
-          rows.push({
-            ...baseRow,
-            cardType: cardType,
-            pokemonType: pokemonType,
-            holoAddon: hasHolo ? "Yes" : "No",
-            holderAddon: hasHolder && !isSlab ? "Yes" : "No",
-            totalPrice: isSlab ? `Primary Card (Slab)` : `Primary Card`,
-            itemPrice: primaryPrice,
-          });
-
-          if (hasDuplicate) {
-            rows.push({
-              ...baseRow,
-              cardType: cardType,
-              pokemonType: pokemonType,
-              holoAddon: dupHolo ? "Yes" : "No",
-              holderAddon: dupHolder && !dupIsSlab ? "Yes" : "No",
-              totalPrice: dupIsSlab ? `Duplicate Card (Slab)` : `Duplicate Card`,
-              itemPrice: duplicatePrice,
-            });
-          }
-
-          if (bundle) {
-            rows.push({
-              ...baseRow,
-              cardType: `Sticker Sheet (${cardType})`,
-              pokemonType: pokemonType,
-              holoAddon: "No",
-              holderAddon: "No",
-              totalPrice: `Sticker Sheet (Bundle)`,
-              itemPrice: STICKER_ADDON_PRICE,
-            });
-          }
-        }
-
-        // Additional sheets go in one row with the quantity in the line item
-        const extraSheets = stickerQty;
-        if (extraSheets > 0) {
-          rows.push({
-            ...baseRow,
-            cardType: `Sticker Sheet (${cardType})`,
-            pokemonType: pokemonType,
-            holoAddon: "No",
-            holderAddon: "No",
-            totalPrice: `Additional Sticker Sheets (x${extraSheets})`,
-            itemPrice: extraSheets * EXTRA_STICKER_SHEET_PRICE,
-          });
-        }
-
-        console.log("ORDER ROWS BEING SENT:", rows);
-
-        for (const row of rows) {
-          await fetch(ENDPOINT, {
-            method: "POST",
-            redirect: "follow",
-            headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify(row),
-          });
-        }
+        await fetch(ENDPOINT, {
+          method: "POST",
+          redirect: "follow",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(order),
+        });
 
         setIsSubmitting(false);
         setSubmitted(true);
