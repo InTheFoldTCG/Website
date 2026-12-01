@@ -16,6 +16,7 @@ const MAX_STICKER_SHEETS = 100; // most sticker sheets one order can have
 const BUNDLE_PRICE = 15; // card + sticker sheet together
 const STICKER_ADDON_PRICE = BUNDLE_PRICE - CARD_PRICE; // what the first sticker sheet adds to a card order (bundle)
 const BUNDLE_SAVINGS = CARD_PRICE + STICKER_SHEET_PRICE - BUNDLE_PRICE;
+const HOLO_PATTERNS = ["Hearts", "Stars", "Rainbow", "Prism"]; // choices once Add Holo is checked
 
 // Every bundle, deal and special is credited to the expo
 const CREDIT = "thanks to WVTCG Expo";
@@ -97,11 +98,13 @@ export default function CustomCard() {
   const [photo, setPhoto] = useState<File | null>(null);
   const [hasHolo, setHasHolo] = useState(false);
   const [hasHolder, setHasHolder] = useState(false);
+  const [holoPattern, setHoloPattern] = useState(""); // Hearts, Stars, Rainbow or Prism once holo is on
 
   // Duplicate card State (card orders only)
   const [hasDuplicate, setHasDuplicate] = useState(false);
   const [dupHolo, setDupHolo] = useState(false);
   const [dupHolder, setDupHolder] = useState(false);
+  const [dupHoloPattern, setDupHoloPattern] = useState("");
   const [dupIsSlab, setDupIsSlab] = useState(false); // duplicate slab choice (only offered when the primary is a slab)
 
   // Bundle (card orders): tapping the bundle banner adds one sticker sheet automatically
@@ -127,9 +130,11 @@ export default function CustomCard() {
     if (type === orderType) return;
     setOrderType(type);
     setHasHolo(false);
+    setHoloPattern("");
     setHasHolder(false);
     setHasDuplicate(false);
     setDupHolo(false);
+    setDupHoloPattern("");
     setDupHolder(false);
     setDupIsSlab(false);
     setBundle(false);
@@ -179,8 +184,8 @@ export default function CustomCard() {
 
         // ONE order = ONE row in the sheet. These summaries are what you read at the table.
         const styleLabel = cardType === "basic" ? "1/2 Art" : "Full Art";
-        const finish = (slab: boolean, holo: boolean, holder: boolean) =>
-          [slab ? "Slab" : "Card", holo ? "Holo" : "", holder && !slab ? "Magnetic Holder" : ""]
+        const finish = (slab: boolean, holo: boolean, holder: boolean, pattern = "") =>
+          [slab ? "Slab" : "Card", holo ? (pattern ? `Holo (${pattern})` : "Holo") : "", holder && !slab ? "Magnetic Holder" : ""]
             .filter(Boolean)
             .join(" + ");
         const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -194,11 +199,11 @@ export default function CustomCard() {
           }
         } else {
           lines.push({ label: isSlab ? "Slab" : "Card", price: cardBase });
-          if (hasHolo) lines.push({ label: "Holo", price: ADDON_PRICE });
+          if (hasHolo) lines.push({ label: holoPattern ? `Holo (${holoPattern})` : "Holo", price: ADDON_PRICE });
           if (hasHolder && !isSlab) lines.push({ label: "Magnetic Holder", price: ADDON_PRICE });
           if (hasDuplicate) {
             lines.push({ label: dupSlab ? "Duplicate Slab" : "Duplicate Card", price: duplicateBase });
-            if (dupHolo) lines.push({ label: "Duplicate Holo", price: ADDON_PRICE });
+            if (dupHolo) lines.push({ label: dupHoloPattern ? `Duplicate Holo (${dupHoloPattern})` : "Duplicate Holo", price: ADDON_PRICE });
             if (dupHolder && !dupSlab) lines.push({ label: "Duplicate Holder", price: ADDON_PRICE });
           }
           if (bundle) {
@@ -223,8 +228,8 @@ export default function CustomCard() {
           attackName: attackName,
           hp: hp,
           pokemonType: pokemonType,
-          cardSummary: isSticker ? "Stickers only (no card)" : `${styleLabel}: ${finish(isSlab, hasHolo, hasHolder)}`,
-          duplicateSummary: !isSticker && hasDuplicate ? finish(dupSlab, dupHolo, dupHolder) : "",
+          cardSummary: isSticker ? "Stickers only (no card)" : `${styleLabel}: ${finish(isSlab, hasHolo, hasHolder, holoPattern)}`,
+          duplicateSummary: !isSticker && hasDuplicate ? finish(dupSlab, dupHolo, dupHolder, dupHoloPattern) : "",
           stickerSummary:
             stickerSheets > 0
               ? isSticker
@@ -328,20 +333,23 @@ export default function CustomCard() {
               </label>
               <div className="grid grid-cols-3 gap-2 sm:gap-4">
                 {([
-                  { type: "slab", title: "Custom Slab", icon: <SlabIcon />, price: <>${SLAB_PRICE}</> },
-                  { type: "card", title: "Custom Card", icon: <CardIcon />, price: <>${CARD_PRICE}</> },
-                  { type: "sticker", title: "Custom Sticker Sheet", icon: <StickerSheetIcon />, price: <><WasPrice />${STICKER_SHEET_PRICE}</> },
+                  { type: "slab", title: "Custom Slab", icon: <SlabIcon />, price: <>${SLAB_PRICE}</>, desc: "Your custom card in a slab" },
+                  { type: "card", title: "Custom Card", icon: <CardIcon />, price: <>${CARD_PRICE}</>, desc: "Your photo on a Pokémon card" },
+                  { type: "sticker", title: "Custom Sticker Sheet", icon: <StickerSheetIcon />, price: <><WasPrice />${STICKER_SHEET_PRICE}</>, desc: SHOW_STICKER_PROMO ? "" : "9 stickers per sheet" },
                 ] as const).map((t) => (
                   <button
                     key={t.type}
                     type="button"
                     onClick={() => switchOrderType(t.type)}
                     aria-pressed={orderType === t.type}
-                    className={`p-3 sm:p-4 border text-center transition-all flex flex-col items-center gap-2 ${orderType === t.type ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground hover:border-primary/40"}`}
+                    className={`h-full p-3 sm:p-4 border text-center transition-all flex flex-col items-center gap-2 ${orderType === t.type ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground hover:border-primary/40"}`}
                   >
                     {t.icon}
                     <div className="font-bold uppercase text-[11px] sm:text-xs leading-tight" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>{t.title}</div>
                     <div className="text-[10px] opacity-80" style={{ fontFamily: "'Space Mono', monospace" }}>{t.price}</div>
+                    {t.desc && (
+                      <div className="text-[9px] opacity-80 leading-tight" style={{ fontFamily: "'Space Mono', monospace" }}>{t.desc}</div>
+                    )}
                     {t.type === "sticker" && SHOW_STICKER_PROMO && (
                       <div className="text-[9px] text-primary leading-tight" style={{ fontFamily: "'Space Mono', monospace" }}>{STICKER_PROMO_TEXT}</div>
                     )}
@@ -506,7 +514,10 @@ export default function CustomCard() {
                     <input
                       type="checkbox"
                       checked={hasHolo}
-                      onChange={(e) => setHasHolo(e.target.checked)}
+                      onChange={(e) => {
+                        setHasHolo(e.target.checked);
+                        if (!e.target.checked) setHoloPattern("");
+                      }}
                       className="accent-primary"
                     />
                     <span className="text-xs" style={{ fontFamily: "'Space Mono', monospace" }}>
@@ -526,6 +537,27 @@ export default function CustomCard() {
                     </span>
                   </label>
                 )}
+                </div>
+              )}
+
+              {/* Holo pattern: appears once Add Holo is checked */}
+              {!isSticker && hasHolo && (
+                <div>
+                  <label className="block text-xs uppercase tracking-wider text-muted-foreground mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                    Holo Pattern <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    value={holoPattern}
+                    onChange={(e) => setHoloPattern(e.target.value)}
+                    required
+                    className="w-full px-4 py-3 bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary/50"
+                    style={{ fontFamily: "'Space Mono', monospace" }}
+                  >
+                    <option value="" disabled>Choose a holo pattern</option>
+                    {HOLO_PATTERNS.map((pattern) => (
+                      <option key={pattern} value={pattern}>{pattern}</option>
+                    ))}
+                  </select>
                 </div>
               )}
             </div>
@@ -600,7 +632,10 @@ export default function CustomCard() {
                     <input
                       type="checkbox"
                       checked={dupHolo}
-                      onChange={(e) => setDupHolo(e.target.checked)}
+                      onChange={(e) => {
+                        setDupHolo(e.target.checked);
+                        if (!e.target.checked) setDupHoloPattern("");
+                      }}
                       className="accent-primary"
                     />
                     <span className="text-xs" style={{ fontFamily: "'Space Mono', monospace" }}>
@@ -621,6 +656,25 @@ export default function CustomCard() {
                     </label>
                   )}
                 </div>
+                {dupHolo && (
+                  <div className="mt-4">
+                    <label className="block text-xs uppercase tracking-wider text-muted-foreground mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                      Duplicate Holo Pattern <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      value={dupHoloPattern}
+                      onChange={(e) => setDupHoloPattern(e.target.value)}
+                      required
+                      className="w-full px-4 py-3 bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary/50"
+                      style={{ fontFamily: "'Space Mono', monospace" }}
+                    >
+                      <option value="" disabled>Choose a holo pattern</option>
+                      {HOLO_PATTERNS.map((pattern) => (
+                        <option key={pattern} value={pattern}>{pattern}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
             ))}
 
@@ -757,8 +811,10 @@ export default function CustomCard() {
                 setPhoto(null);
                 setHasDuplicate(false);
                 setHasHolo(false);
+                setHoloPattern("");
                 setHasHolder(false);
                 setDupHolo(false);
+                setDupHoloPattern("");
                 setDupHolder(false);
                 setDupIsSlab(false);
                 setBundle(false);
