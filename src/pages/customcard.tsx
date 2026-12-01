@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Upload, Sparkles, CreditCard, CheckCircle2, Plus, Trash2 } from "lucide-react";
 
 // Where orders get sent (your Apps Script Web app URL). Make sure this matches your current deployment.
-const ENDPOINT = "https://script.google.com/macros/s/AKfycbyr6xDrHewbAprFeywPwdRydmV12_-6nji8eEVkv2uc1ju_fBAWA_As0jCwMimtg6cb/exec";
+const ENDPOINT = "https://script.google.com/macros/s/AKfycbxsp-sJhDma7lYZr9Umdr4rmPQv-CYcE7YMSlYPlttbgl-RK5AJQZC-byWTgk3Kkjs4VA/exec";
 
 // PRICING: change a number here and the buttons, banner, total and order rows all follow.
 const CARD_PRICE = 12; // 1/2 art and full art
