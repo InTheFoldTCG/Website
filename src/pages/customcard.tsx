@@ -746,7 +746,7 @@ export default function CustomCard() {
               Order Queued Successfully!
             </h2>
             <p className="text-xs text-muted-foreground max-w-sm mx-auto leading-relaxed" style={{ fontFamily: "'Space Mono', monospace" }}>
-              Payment of ${totalPrice}.00 processed.{" "}
+              Order of ${totalPrice}.00 submitted. Please see us to checkout before your items go to production. {" "}
               {isSticker
                 ? "Your sticker sheet is locked in and heading to the print station!"
                 : "Your cards are locked in and heading to the print station!"}
