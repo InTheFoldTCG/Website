@@ -6,20 +6,23 @@ const ENDPOINT = "https://script.google.com/macros/s/AKfycbyr6xDrHewbAprFeywPwdR
 
 // PRICING: change a number here and the buttons, banner, total and order rows all follow.
 const CARD_PRICE = 12; // 1/2 art and full art
-const SLAB_PRICE = 20; // custom card in a slab (holo is still +$2, so $22 with holo)
+const SLAB_PRICE = 25; // custom slab (holo is still +$2, so $27 with holo)
 const ADDON_PRICE = 2; // holo layer / magnetic holder, each
 const CARD_DUPLICATE_PRICE = 8; // extra copy of a card
-const SLAB_DUPLICATE_PRICE = 10; // extra copy of a slabbed card: buy one, get one half off (holo is still +$2)
-const STICKER_SHEET_PRICE = 5; // sticker sheet ordered by itself (Black Friday special price)
+const SLAB_DUPLICATE_PRICE = 12; // extra copy of a slab: buy one, get one half off (holo is still +$2)
+const STICKER_SHEET_PRICE = 5; // sticker sheet ordered by itself (50% off price)
 const EXTRA_STICKER_SHEET_PRICE = 5; // each additional sticker sheet
 const MAX_STICKER_SHEETS = 100; // most sticker sheets one order can have
 const BUNDLE_PRICE = 15; // card + sticker sheet together
 const STICKER_ADDON_PRICE = BUNDLE_PRICE - CARD_PRICE; // what the first sticker sheet adds to a card order (bundle)
 const BUNDLE_SAVINGS = CARD_PRICE + STICKER_SHEET_PRICE - BUNDLE_PRICE;
 
-// Black Friday sticker sheet promo. Set SHOW_STICKER_PROMO to false when it ends and the label and crossed-out price disappear everywhere.
+// Every bundle, deal and special is credited to the expo
+const CREDIT = "thanks to WVTCG Expo";
+
+// Sticker sheet promo (50% off). Set SHOW_STICKER_PROMO to false when it ends and the label and crossed-out price disappear everywhere.
 const SHOW_STICKER_PROMO = true;
-const STICKER_PROMO_TEXT = "Black Friday Special";
+const STICKER_PROMO_TEXT = `50% off ${CREDIT}`;
 
 // Crossed-out regular price shown before the sale price on sticker sheets. Hidden when the promo is off.
 const REGULAR_STICKER_PRICE = 10;
@@ -77,11 +80,11 @@ function SlabIcon() {
 
 export default function CustomCard() {
   useEffect(() => {
-    document.title = "In The Fold TCG - Custom Cards";
+    document.title = "In The Fold TCG - Custom Studio";
   }, []);
 
-  // What they're ordering: a custom card or a sticker sheet by itself
-  const [orderType, setOrderType] = useState<"card" | "sticker">("card");
+  // What they're ordering: a custom slab, a custom card, or a sticker sheet by itself
+  const [orderType, setOrderType] = useState<"slab" | "card" | "sticker">("card");
 
   // Primary Card State
   const [customerName, setCustomerName] = useState("");
@@ -90,18 +93,16 @@ export default function CustomCard() {
   const [pokemonType, setPokemonType] = useState("Fire");
   const [cardName, setCardName] = useState("");
   const [attackName, setAttackName] = useState("");
+  const [hp, setHp] = useState(""); // HP on the card: numbers only, up to 4 digits
   const [photo, setPhoto] = useState<File | null>(null);
   const [hasHolo, setHasHolo] = useState(false);
   const [hasHolder, setHasHolder] = useState(false);
-
-  // Slab option (card orders only): the card goes in a slab
-  const [isSlab, setIsSlab] = useState(false);
 
   // Duplicate card State (card orders only)
   const [hasDuplicate, setHasDuplicate] = useState(false);
   const [dupHolo, setDupHolo] = useState(false);
   const [dupHolder, setDupHolder] = useState(false);
-  const [dupIsSlab, setDupIsSlab] = useState(false); // duplicate is a slab (their choice, independent of the primary)
+  const [dupIsSlab, setDupIsSlab] = useState(false); // duplicate slab choice (only offered when the primary is a slab)
 
   // Bundle (card orders): tapping the bundle banner adds one sticker sheet automatically
   const [bundle, setBundle] = useState(false);
@@ -114,13 +115,15 @@ export default function CustomCard() {
   const [submitted, setSubmitted] = useState(false);
 
   const isSticker = orderType === "sticker";
+  const isSlab = orderType === "slab";
   const cardBase = isSlab ? SLAB_PRICE : CARD_PRICE;
-  const duplicateBase = dupIsSlab ? SLAB_DUPLICATE_PRICE : CARD_DUPLICATE_PRICE;
+  const dupSlab = isSlab && dupIsSlab; // a duplicate slab only exists when the primary is a slab
+  const duplicateBase = dupSlab ? SLAB_DUPLICATE_PRICE : CARD_DUPLICATE_PRICE;
   const bundleActive = !isSticker && bundle;
   const stickersOn = bundleActive || stickerQty > 0;
 
   // Add-ons, duplicates and sticker sheets mean different things in each mode, so start them fresh when switching
-  const switchOrderType = (type: "card" | "sticker") => {
+  const switchOrderType = (type: "slab" | "card" | "sticker") => {
     if (type === orderType) return;
     setOrderType(type);
     setHasHolo(false);
@@ -129,28 +132,16 @@ export default function CustomCard() {
     setDupHolo(false);
     setDupHolder(false);
     setDupIsSlab(false);
-    setIsSlab(false);
     setBundle(false);
     setStickerQty(0);
   };
 
-  // Slabbing a card replaces the magnetic holder, so turning the slab on clears it
-  const toggleSlab = () => {
-    const next = !isSlab;
-    setIsSlab(next);
-    if (next) setHasHolder(false);
-  };
-
-  // Tapping the bundle banner puts them on a card order with a sticker sheet already added (tap again to remove it)
+  // Tapping the bundle (banner or the sticker tile) adds a sticker sheet to the order; tap again to remove it
   const toggleBundle = () => {
     if (bundleActive) {
       setBundle(false);
       setStickerQty(0);
       return;
-    }
-    if (isSticker) {
-      setOrderType("card");
-      setStickerQty(0);
     }
     setBundle(true);
   };
@@ -170,7 +161,7 @@ export default function CustomCard() {
     if (hasDuplicate) {
       total += duplicateBase; // Duplicate base ($10 if it's a slab)
       if (dupHolo) total += ADDON_PRICE;
-      if (dupHolder && !dupIsSlab) total += ADDON_PRICE;
+      if (dupHolder && !dupSlab) total += ADDON_PRICE;
     }
     return total;
   };
@@ -206,9 +197,9 @@ export default function CustomCard() {
           if (hasHolo) lines.push({ label: "Holo", price: ADDON_PRICE });
           if (hasHolder && !isSlab) lines.push({ label: "Magnetic Holder", price: ADDON_PRICE });
           if (hasDuplicate) {
-            lines.push({ label: dupIsSlab ? "Duplicate Slab" : "Duplicate Card", price: duplicateBase });
+            lines.push({ label: dupSlab ? "Duplicate Slab" : "Duplicate Card", price: duplicateBase });
             if (dupHolo) lines.push({ label: "Duplicate Holo", price: ADDON_PRICE });
-            if (dupHolder && !dupIsSlab) lines.push({ label: "Duplicate Holder", price: ADDON_PRICE });
+            if (dupHolder && !dupSlab) lines.push({ label: "Duplicate Holder", price: ADDON_PRICE });
           }
           if (bundle) {
             lines.push({ label: "Sticker Sheet (bundle)", price: STICKER_ADDON_PRICE });
@@ -227,12 +218,13 @@ export default function CustomCard() {
           orderId: orderId,
           customerName: customerName,
           customerPhone: customerPhone,
-          orderType: isSticker ? "Sticker Sheet" : "Custom Card",
+          orderType: isSticker ? "Sticker Sheet" : isSlab ? "Custom Slab" : "Custom Card",
           cardName: cardName,
           attackName: attackName,
+          hp: hp,
           pokemonType: pokemonType,
           cardSummary: isSticker ? "Stickers only (no card)" : `${styleLabel}: ${finish(isSlab, hasHolo, hasHolder)}`,
-          duplicateSummary: !isSticker && hasDuplicate ? finish(dupIsSlab, dupHolo, dupHolder) : "",
+          duplicateSummary: !isSticker && hasDuplicate ? finish(dupSlab, dupHolo, dupHolder) : "",
           stickerSummary:
             stickerSheets > 0
               ? isSticker
@@ -288,84 +280,15 @@ export default function CustomCard() {
             In The Fold TCG
           </div>
           <h1 className="text-3xl md:text-4xl font-bold uppercase" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>
-            Custom Card Form
+            Custom Studio
           </h1>
           <p className="text-xs text-muted-foreground mt-2" style={{ fontFamily: "'Space Mono', monospace" }}>
-            {isSticker
-              ? "Design your sticker sheet below. Total updates as you add options."
-              : "Design your custom cards below. Total updates with add-ons."}
+            Design your custom items below.
           </p>
         </div>
 
         {!submitted ? (
           <form onSubmit={handleSubmitAndPay} className="space-y-8">
-            {/* === BUNDLE BANNER (tap to add the bundle) === */}
-            <button
-              type="button"
-              onClick={toggleBundle}
-              aria-pressed={bundleActive}
-              className="w-full p-4 border text-center transition-all hover:opacity-90 cursor-pointer"
-              style={{
-                borderColor: bundleActive ? "#b5ff00" : "rgba(181,255,0,0.3)",
-                background: bundleActive ? "rgba(181,255,0,0.12)" : "rgba(181,255,0,0.05)",
-              }}
-            >
-              <div className="text-[10px] tracking-[0.3em] uppercase text-primary mb-1" style={{ fontFamily: "'Space Mono', monospace" }}>
-                Bundle Deal
-              </div>
-              <div className="text-sm font-bold uppercase" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>
-                Custom Card + Sticker Sheet = ${BUNDLE_PRICE}
-              </div>
-              {SHOW_STICKER_PROMO && (
-                <div className="text-[10px] text-primary mt-1" style={{ fontFamily: "'Space Mono', monospace" }}>
-                  {STICKER_PROMO_TEXT}
-                </div>
-              )}
-              <div className="text-[10px] text-muted-foreground mt-1" style={{ fontFamily: "'Space Mono', monospace" }}>
-                {bundleActive
-                  ? "Bundle applied: a sticker sheet is included. Tap to remove."
-                  : `Tap to add this bundle to your order (save $${BUNDLE_SAVINGS}).`}
-              </div>
-            </button>
-
-            {/* === ORDER TYPE === */}
-            <div className="pb-6 border-b border-border">
-              <label className="block text-xs uppercase tracking-wider text-muted-foreground mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
-                What are you ordering?
-              </label>
-              <div className="grid grid-cols-2 gap-4">
-                <button
-                  type="button"
-                  onClick={() => switchOrderType("card")}
-                  aria-pressed={!isSticker}
-                  className={`p-4 border text-left transition-all flex items-center gap-3.5 ${!isSticker ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground hover:border-primary/40"}`}
-                >
-                  <CardIcon />
-                  <div>
-                    <div className="font-bold uppercase text-xs" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Custom Card</div>
-                    <div className="text-[10px] opacity-80 mt-0.5" style={{ fontFamily: "'Space Mono', monospace" }}>${CARD_PRICE}</div>
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => switchOrderType("sticker")}
-                  aria-pressed={isSticker}
-                  className={`p-4 border text-left transition-all flex items-center gap-3.5 ${isSticker ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground hover:border-primary/40"}`}
-                >
-                  <StickerSheetIcon />
-                  <div>
-                    <div className="font-bold uppercase text-xs" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Sticker Sheet</div>
-                    <div className="text-[10px] opacity-80 mt-0.5" style={{ fontFamily: "'Space Mono', monospace" }}><WasPrice />${STICKER_SHEET_PRICE}</div>
-                    {SHOW_STICKER_PROMO && (
-                      <div className="text-[10px] text-primary mt-1 leading-tight" style={{ fontFamily: "'Space Mono', monospace" }}>
-                        {STICKER_PROMO_TEXT}
-                      </div>
-                    )}
-                  </div>
-                </button>
-              </div>
-            </div>
-
             {/* === CUSTOMER INFORMATION === */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-6 border-b border-border">
               <div>
@@ -398,6 +321,35 @@ export default function CustomCard() {
               </div>
             </div>
 
+            {/* === ORDER TYPE: three tiles across === */}
+            <div className="pb-6 border-b border-border">
+              <label className="block text-xs uppercase tracking-wider text-muted-foreground mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                What are you ordering?
+              </label>
+              <div className="grid grid-cols-3 gap-2 sm:gap-4">
+                {([
+                  { type: "slab", title: "Custom Slab", icon: <SlabIcon />, price: <>${SLAB_PRICE}</> },
+                  { type: "card", title: "Custom Card", icon: <CardIcon />, price: <>${CARD_PRICE}</> },
+                  { type: "sticker", title: "Custom Sticker Sheet", icon: <StickerSheetIcon />, price: <><WasPrice />${STICKER_SHEET_PRICE}</> },
+                ] as const).map((t) => (
+                  <button
+                    key={t.type}
+                    type="button"
+                    onClick={() => switchOrderType(t.type)}
+                    aria-pressed={orderType === t.type}
+                    className={`p-3 sm:p-4 border text-center transition-all flex flex-col items-center gap-2 ${orderType === t.type ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground hover:border-primary/40"}`}
+                  >
+                    {t.icon}
+                    <div className="font-bold uppercase text-[11px] sm:text-xs leading-tight" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>{t.title}</div>
+                    <div className="text-[10px] opacity-80" style={{ fontFamily: "'Space Mono', monospace" }}>{t.price}</div>
+                    {t.type === "sticker" && SHOW_STICKER_PROMO && (
+                      <div className="text-[9px] text-primary leading-tight" style={{ fontFamily: "'Space Mono', monospace" }}>{STICKER_PROMO_TEXT}</div>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* === PRIMARY SECTION === */}
             <div className="space-y-6 pb-6 border-b border-border">
               <div className="text-sm font-bold uppercase text-primary tracking-wider" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>
@@ -411,7 +363,7 @@ export default function CustomCard() {
                     )}
                   </>
                 ) : (
-                  `Primary Card ($${cardBase})`
+                  isSlab ? `Custom Slab ($${cardBase})` : `Primary Card ($${cardBase})`
                 )}
               </div>
 
@@ -457,27 +409,6 @@ export default function CustomCard() {
                 </div>
               </div>
 
-              {/* Slab option (card orders only) */}
-              {!isSticker && (
-                <button
-                  type="button"
-                  onClick={toggleSlab}
-                  aria-pressed={isSlab}
-                  className={`w-full p-4 border text-left transition-all flex items-center gap-3.5 ${isSlab ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground hover:border-primary/40"}`}
-                >
-                  <SlabIcon />
-                  <div className="flex-1">
-                    <div className="font-bold uppercase text-xs" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Put It In A Slab</div>
-                    <div className="text-[10px] opacity-80 mt-0.5" style={{ fontFamily: "'Space Mono', monospace" }}>
-                      ${SLAB_PRICE} total · ${SLAB_PRICE + ADDON_PRICE} with holo
-                    </div>
-                  </div>
-                  <span className="text-[10px] uppercase tracking-widest shrink-0" style={{ fontFamily: "'Space Mono', monospace" }}>
-                    {isSlab ? "Added" : "+ Add"}
-                  </span>
-                </button>
-              )}
-
               {/* Pokémon Type (both card styles) */}
               <div>
                 <label className="block text-xs uppercase tracking-wider text-muted-foreground mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
@@ -516,6 +447,23 @@ export default function CustomCard() {
                   />
                 </div>
                 <div>
+                  <label className="block text-xs uppercase tracking-wider text-muted-foreground mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                    HP (up to 4 digits) <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]{1,4}"
+                    maxLength={4}
+                    required
+                    value={hp}
+                    onChange={(e) => setHp(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                    placeholder="e.g. 120"
+                    className="w-full px-4 py-3 bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary/50"
+                    style={{ fontFamily: "'Space Mono', monospace" }}
+                  />
+                </div>
+                <div className="md:col-span-2">
                   <label className="block text-xs uppercase tracking-wider text-muted-foreground mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
                     Attack / Ability & Text <span className="text-red-500">*</span>
                   </label>
@@ -594,13 +542,15 @@ export default function CustomCard() {
                 style={{ fontFamily: "'Space Mono', monospace" }}
               >
                 <Plus size={16} />{" "}
-                Add A Duplicate (Card ${CARD_DUPLICATE_PRICE} · Slab ${SLAB_DUPLICATE_PRICE})
+                {isSlab
+                  ? `Add A Duplicate (Card $${CARD_DUPLICATE_PRICE} · Slab $${SLAB_DUPLICATE_PRICE})`
+                  : `Add A Duplicate Card ($${CARD_DUPLICATE_PRICE})`}
               </button>
             ) : (
               <div className="mt-6 pt-6 border-t border-border">
                 <div className="flex justify-between items-center mb-4">
                   <span className="font-bold text-sm uppercase tracking-wider" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>
-                    Duplicate
+                    {isSlab ? "Duplicate" : `Duplicate Card ($${CARD_DUPLICATE_PRICE})`}
                   </span>
                   <button
                     type="button"
@@ -612,12 +562,13 @@ export default function CustomCard() {
                   </button>
                 </div>
 
+                {isSlab && (
                 <div className="grid grid-cols-2 gap-4 mb-4">
                   <button
                     type="button"
                     onClick={() => setDupIsSlab(false)}
-                    aria-pressed={!dupIsSlab}
-                    className={`p-4 border text-left transition-all flex items-center gap-3.5 ${!dupIsSlab ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground hover:border-primary/40"}`}
+                    aria-pressed={!dupSlab}
+                    className={`p-4 border text-left transition-all flex items-center gap-3.5 ${!dupSlab ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground hover:border-primary/40"}`}
                   >
                     <CardIcon />
                     <div>
@@ -631,16 +582,18 @@ export default function CustomCard() {
                       setDupIsSlab(true);
                       setDupHolder(false); // a slab replaces the magnetic holder
                     }}
-                    aria-pressed={dupIsSlab}
-                    className={`p-4 border text-left transition-all flex items-center gap-3.5 ${dupIsSlab ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground hover:border-primary/40"}`}
+                    aria-pressed={dupSlab}
+                    className={`p-4 border text-left transition-all flex items-center gap-3.5 ${dupSlab ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground hover:border-primary/40"}`}
                   >
                     <SlabIcon />
                     <div>
                       <div className="font-bold uppercase text-xs" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Duplicate Slab</div>
                       <div className="text-[10px] opacity-80 mt-0.5" style={{ fontFamily: "'Space Mono', monospace" }}>${SLAB_DUPLICATE_PRICE} · half off</div>
+                      <div className="text-[10px] text-primary mt-1" style={{ fontFamily: "'Space Mono', monospace" }}>{CREDIT}</div>
                     </div>
                   </button>
                 </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-4">
                   <label className="flex items-center gap-3 p-3 border border-border bg-background cursor-pointer hover:border-primary/50">
@@ -654,7 +607,7 @@ export default function CustomCard() {
                       Add Holo Layer <strong className="text-primary">(+${ADDON_PRICE})</strong>
                     </span>
                   </label>
-                  {!dupIsSlab && (
+                  {!dupSlab && (
                     <label className="flex items-center gap-3 p-3 border border-border bg-background cursor-pointer hover:border-primary/50">
                       <input
                         type="checkbox"
@@ -671,9 +624,9 @@ export default function CustomCard() {
               </div>
             ))}
 
-            {/* STICKER SHEETS TILE: always visible. Card orders add a sticker sheet here (same as tapping the bundle banner), then can add extra sheets from the dropdown. */}
+            {/* STICKER SHEET TILE. On card and slab orders this tile IS the Bundle Deal: tap to add the first sheet, then add extra sheets from the dropdown inside the same tile. */}
             <div
-              className={`border transition-all ${stickersOn ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground hover:border-primary/40"}`}
+              className={`border transition-all ${stickersOn ? "border-primary bg-primary/10 text-primary" : isSticker ? "border-border bg-background text-muted-foreground hover:border-primary/40" : "border-primary/30 bg-primary/5 text-foreground hover:border-primary/60"}`}
             >
               {isSticker ? (
                 <div className="p-4 flex items-center gap-3.5">
@@ -699,15 +652,18 @@ export default function CustomCard() {
                 >
                   <StickerSheetIcon />
                   <div className="flex-1">
-                    <div className="font-bold uppercase text-sm" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Add a Sticker Sheet to Your Card</div>
-                    <div className="text-[10px] opacity-80 mt-0.5" style={{ fontFamily: "'Space Mono', monospace" }}>
-                      9 stickers (3 rows of 3) · +${STICKER_ADDON_PRICE} bundle price
+                    <div className="text-[10px] tracking-[0.3em] uppercase text-primary mb-1" style={{ fontFamily: "'Space Mono', monospace" }}>
+                      Bundle Deal · {CREDIT}
                     </div>
-                    {SHOW_STICKER_PROMO && (
-                      <div className="text-[10px] text-primary mt-1" style={{ fontFamily: "'Space Mono', monospace" }}>
-                        {STICKER_PROMO_TEXT}
-                      </div>
-                    )}
+                    <div className="font-bold uppercase text-sm" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Add a Sticker Sheet to Your {isSlab ? "Slab" : "Card"}</div>
+                    <div className="text-[10px] opacity-80 mt-0.5" style={{ fontFamily: "'Space Mono', monospace" }}>
+                      {isSlab
+                        ? `Sticker sheet +$${STICKER_ADDON_PRICE} with your slab`
+                        : `Custom Card + Sticker Sheet = $${BUNDLE_PRICE} (save $${BUNDLE_SAVINGS})`}
+                    </div>
+                    <div className="text-[10px] opacity-80" style={{ fontFamily: "'Space Mono', monospace" }}>
+                      9 stickers (3 rows of 3) per sheet
+                    </div>
                   </div>
                   <span className="text-[10px] uppercase tracking-widest shrink-0" style={{ fontFamily: "'Space Mono', monospace" }}>
                     {bundleActive ? "Added" : "+ Add"}
@@ -716,37 +672,44 @@ export default function CustomCard() {
               )}
 
               {(isSticker || bundleActive) && (
-              <div className={`px-4 pb-4 ${isSticker ? "" : "border-t border-border pt-4"}`}>
-                {!isSticker && (
-                  <div className="font-bold uppercase text-sm mb-2" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>
-                    Add a Second Sticker Sheet for <WasPrice />${EXTRA_STICKER_SHEET_PRICE}
-                  </div>
-                )}
-                <label
-                  htmlFor="sticker-qty"
-                  className="block text-[10px] uppercase tracking-wider opacity-80 mb-2"
-                  style={{ fontFamily: "'Space Mono', monospace" }}
-                >
-                  Extra Sheets: <WasPrice />${EXTRA_STICKER_SHEET_PRICE} each
-                </label>
-                <select
-                  id="sticker-qty"
-                  value={stickerQty}
-                  onChange={(e) => setStickerQty(Number(e.target.value))}
-                  className="w-full px-4 py-3 bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary/50 disabled:opacity-50 disabled:cursor-not-allowed"
-                  style={{ fontFamily: "'Space Mono', monospace" }}
-                >
-                  {Array.from({ length: MAX_STICKER_SHEETS + 1 }, (_, n) => n).map((n) => (
-                    <option key={n} value={n}>
-                      {n === 0
-                        ? "None"
-                        : n === 1
-                          ? `Add a second sticker sheet (+$${stickerCost(n)})`
-                          : `Add ${n} more sheets, ${n + 1} total (+$${stickerCost(n)})`}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                <div className={`px-4 pb-4 ${isSticker ? "" : "border-t border-border pt-4"}`}>
+                  {!isSticker && (
+                    <>
+                      <div className="font-bold uppercase text-sm mb-1" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>
+                        Add a Second Sticker Sheet for <WasPrice />${EXTRA_STICKER_SHEET_PRICE}
+                      </div>
+                      {SHOW_STICKER_PROMO && (
+                        <div className="text-[10px] text-primary mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                          {STICKER_PROMO_TEXT}
+                        </div>
+                      )}
+                    </>
+                  )}
+                  <label
+                    htmlFor="sticker-qty"
+                    className="block text-[10px] uppercase tracking-wider opacity-80 mb-2"
+                    style={{ fontFamily: "'Space Mono', monospace" }}
+                  >
+                    Extra Sheets: <WasPrice />${EXTRA_STICKER_SHEET_PRICE} each
+                  </label>
+                  <select
+                    id="sticker-qty"
+                    value={stickerQty}
+                    onChange={(e) => setStickerQty(Number(e.target.value))}
+                    className="w-full px-4 py-3 bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary/50"
+                    style={{ fontFamily: "'Space Mono', monospace" }}
+                  >
+                    {Array.from({ length: MAX_STICKER_SHEETS + 1 }, (_, n) => n).map((n) => (
+                      <option key={n} value={n}>
+                        {n === 0
+                          ? "None"
+                          : n === 1
+                            ? `Add a second sticker sheet (+$${stickerCost(n)})`
+                            : `Add ${n} more sheets, ${n + 1} total (+$${stickerCost(n)})`}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               )}
             </div>
 
@@ -798,7 +761,6 @@ export default function CustomCard() {
                 setDupHolo(false);
                 setDupHolder(false);
                 setDupIsSlab(false);
-                setIsSlab(false);
                 setBundle(false);
                 setStickerQty(0);
               }}
