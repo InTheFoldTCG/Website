@@ -19,6 +19,9 @@ const BUNDLE_SAVINGS = CARD_PRICE + STICKER_SHEET_PRICE - BUNDLE_PRICE;
 // ONLINE ORDERS: flat shipping added to every order (change the number to change it everywhere)
 const SHIPPING_PRICE = 5;
 
+// SHIPPING: continental US only (these can't be shipped to)
+const NO_SHIP_STATES = ["AK", "HI", "PR", "GU", "VI", "AS", "MP", "AA", "AE", "AP"];
+
 // PICKUP: update these when the next show changes
 const PICKUP_SHOW = "West Valley TCG Expo";
 const PICKUP_DETAILS = "Dec 5-6 · Tables 8-9 · 20570 W Roosevelt St, Buckeye, AZ";
@@ -117,6 +120,7 @@ export default function CustomCardOnline() {
   const [notes, setNotes] = useState("");
   const [grade, setGrade] = useState("10"); // slab grade 1-10
   const [dupGrade, setDupGrade] = useState("10");
+  const [shipError, setShipError] = useState("");
   const [deliveryMethod, setDeliveryMethod] = useState<"ship" | "pickup">("ship");
   const [cardType, setCardType] = useState<"basic" | "fullart">("basic");
   const [pokemonType, setPokemonType] = useState("Fire");
@@ -394,6 +398,11 @@ export default function CustomCardOnline() {
 
   const handleSubmitAndPay = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isPickup && NO_SHIP_STATES.includes(stateRegion.trim().toUpperCase())) {
+      setShipError("Sorry, we only ship within the continental US. Please use a different address, or choose pickup at our next show.");
+      return;
+    }
+    setShipError("");
     if (!photo) {
       // The photo picker is hidden, so say so clearly instead of failing silently
       setPhotoMissing(true);
@@ -477,7 +486,7 @@ export default function CustomCardOnline() {
                   className={`text-left p-3 border-2 transition-colors ${deliveryMethod === "ship" ? "border-primary bg-primary/10" : "border-border"}`}
                 >
                   <div className="text-base font-bold uppercase" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Ship it</div>
-                  <div className="text-[13px] text-foreground/80 mt-1">{`$${SHIPPING_PRICE} flat rate`}</div>
+                  <div className="text-[13px] text-foreground/80 mt-1">{`$${SHIPPING_PRICE} flat · continental US only`}</div>
                 </button>
                 <button
                   type="button"
@@ -496,6 +505,9 @@ export default function CustomCardOnline() {
                 </p>
               ) : (
               <div className="grid grid-cols-6 gap-4">
+                <div className="col-span-6 text-[13px] text-foreground/80 -mb-1">
+                  We ship within the <strong>continental US only</strong> (48 states + DC).
+                </div>
               <div className="col-span-6 sm:col-span-4">
                 <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>Street Address <span className="text-red-500">*</span></label>
                 <input type="text" required autoComplete="address-line1" value={street} onChange={(e) => setStreet(e.target.value)} placeholder="123 Main St" className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50" style={{ fontFamily: "'Space Mono', monospace" }} />
@@ -516,6 +528,9 @@ export default function CustomCardOnline() {
                 <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>ZIP <span className="text-red-500">*</span></label>
                 <input type="text" required inputMode="numeric" autoComplete="postal-code" value={zip} onChange={(e) => setZip(e.target.value)} placeholder="85001" className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50" style={{ fontFamily: "'Space Mono', monospace" }} />
               </div>
+              {shipError && (
+                <div className="col-span-6 text-base text-red-400 font-bold leading-snug">{shipError}</div>
+              )}
               </div>
               )}
             </div>
