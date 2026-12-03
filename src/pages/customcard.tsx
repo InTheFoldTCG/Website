@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Upload, Sparkles, CreditCard, CheckCircle2, Plus, Trash2 } from "lucide-react";
 
 // Where orders get sent (your Apps Script Web app URL). Make sure this matches your current deployment.
@@ -79,6 +79,15 @@ function SlabIcon() {
   );
 }
 
+// Where a customer's half-finished order is kept on their own phone (so opening the camera can't wipe it)
+const SAVE_KEY = "itf-custom-studio-v1";
+
+// "Slab + Holo (Stars) + Magnetic Holder": used on the sheet and in the live preview
+const describeFinish = (slab: boolean, holo: boolean, holder: boolean, pattern = "") =>
+  [slab ? "Slab" : "Card", holo ? (pattern ? `Holo (${pattern})` : "Holo") : "", holder && !slab ? "Magnetic Holder" : ""]
+    .filter(Boolean)
+    .join(" + ");
+
 export default function CustomCard() {
   useEffect(() => {
     document.title = "In The Fold TCG - Custom Studio";
@@ -116,6 +125,52 @@ export default function CustomCard() {
   // Submission State
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [submitError, setSubmitError] = useState(""); // shows the Retry screen when the signal drops
+  const [submittedOrder, setSubmittedOrder] = useState<Record<string, any> | null>(null);
+  const [photoMissing, setPhotoMissing] = useState(false);
+  const [restored, setRestored] = useState(false);
+  const photoRef = useRef<HTMLDivElement>(null);
+  const pendingOrderId = useRef(""); // same order number if they have to retry
+
+  // Bring back a half-finished order (opening the camera can reload the page on some phones)
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (d.orderType === "slab" || d.orderType === "card" || d.orderType === "sticker") setOrderType(d.orderType);
+        if (d.cardType === "basic" || d.cardType === "fullart") setCardType(d.cardType);
+        setCustomerName(d.customerName || "");
+        setCustomerPhone(d.customerPhone || "");
+        setPokemonType(d.pokemonType || "Fire");
+        setCardName(d.cardName || "");
+        setAttackName(d.attackName || "");
+        setHp(d.hp || "");
+        setHasHolo(!!d.hasHolo);
+        setHoloPattern(d.holoPattern || "");
+        setHasHolder(!!d.hasHolder);
+        setHasDuplicate(!!d.hasDuplicate);
+        setDupHolo(!!d.dupHolo);
+        setDupHoloPattern(d.dupHoloPattern || "");
+        setDupHolder(!!d.dupHolder);
+        setDupIsSlab(!!d.dupIsSlab);
+        setBundle(!!d.bundle);
+        setStickerQty(Number(d.stickerQty) || 0);
+      }
+    } catch {}
+    setRestored(true);
+  }, []);
+
+  // Keep saving as they type (the photo itself can't be saved, so they'll be asked for it again)
+  useEffect(() => {
+    if (!restored || submitted) return;
+    try {
+      localStorage.setItem(
+        SAVE_KEY,
+        JSON.stringify({ orderType, cardType, customerName, customerPhone, pokemonType, cardName, attackName, hp, hasHolo, holoPattern, hasHolder, hasDuplicate, dupHolo, dupHoloPattern, dupHolder, dupIsSlab, bundle, stickerQty })
+      );
+    } catch {}
+  }, [restored, submitted, orderType, cardType, customerName, customerPhone, pokemonType, cardName, attackName, hp, hasHolo, holoPattern, hasHolder, hasDuplicate, dupHolo, dupHoloPattern, dupHolder, dupIsSlab, bundle, stickerQty]);
 
   const isSticker = orderType === "sticker";
   const isSlab = orderType === "slab";
@@ -173,21 +228,20 @@ export default function CustomCard() {
 
   const totalPrice = calculateTotal();
 
-  const handleSubmitAndPay = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Sends the order. Used by the Submit button and by Retry.
+  const submitOrder = () => {
+    setSubmitError("");
     setIsSubmitting(true);
-
 
     const sendData = async (fileData = "", fileName = "", mimeType = "") => {
       try {
-        const orderId = `ITF-${Math.floor(100000 + Math.random() * 900000)}`;
+        // Same order number on a retry, so a double send is easy to spot on the sheet
+        if (!pendingOrderId.current) pendingOrderId.current = `ITF-${Math.floor(100000 + Math.random() * 900000)}`;
+        const orderId = pendingOrderId.current;
 
         // ONE order = ONE row in the sheet. These summaries are what you read at the table.
         const styleLabel = cardType === "basic" ? "1/2 Art" : "Full Art";
-        const finish = (slab: boolean, holo: boolean, holder: boolean, pattern = "") =>
-          [slab ? "Slab" : "Card", holo ? (pattern ? `Holo (${pattern})` : "Holo") : "", holder && !slab ? "Magnetic Holder" : ""]
-            .filter(Boolean)
-            .join(" + ");
+        const finish = describeFinish;
         const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
         // Every charge, so the total can be checked at a glance
@@ -245,27 +299,43 @@ export default function CustomCard() {
 
         console.log("ORDER BEING SENT:", order);
 
-        await fetch(ENDPOINT, {
-          method: "POST",
-          redirect: "follow",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify(order),
-        });
+        // Give up after 2 minutes so a dead signal shows the Retry screen instead of spinning forever
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 120000);
+        try {
+          await fetch(ENDPOINT, {
+            method: "POST",
+            redirect: "follow",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(order),
+            signal: controller.signal,
+          });
+        } finally {
+          clearTimeout(timer);
+        }
 
+        pendingOrderId.current = "";
+        try { localStorage.removeItem(SAVE_KEY); } catch {}
+        setSubmittedOrder(order);
         setIsSubmitting(false);
         setSubmitted(true);
+        try { window.scrollTo({ top: 0 }); } catch {}
       } catch (error) {
         console.error("Order submission failed", error);
         setIsSubmitting(false);
-        alert("Something went wrong saving your order. Please try again.");
+        setSubmitError("We couldn't send your order. Check your signal, then tap Retry. Everything you entered is saved.");
       }
     };
 
     if (photo) {
       const reader = new FileReader();
       reader.onload = () => {
-        const base64String = (reader.result as string).split(',')[1];
+        const base64String = (reader.result as string).split(",")[1];
         sendData(base64String, photo.name, photo.type);
+      };
+      reader.onerror = () => {
+        setIsSubmitting(false);
+        setSubmitError("We couldn't read your photo. Tap Back to the form and pick it again.");
       };
       reader.readAsDataURL(photo);
     } else {
@@ -273,31 +343,44 @@ export default function CustomCard() {
     }
   };
 
+  const handleSubmitAndPay = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!photo) {
+      // The photo picker is hidden, so say so clearly instead of failing silently
+      setPhotoMissing(true);
+      photoRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    submitOrder();
+  };
+
   return (
-    <div className="min-h-screen bg-background text-foreground py-20 px-6" style={{ fontFamily: "'Outfit', sans-serif" }}>
-      <div className="max-w-xl mx-auto bg-card border border-border p-8 md:p-10 rounded-xl relative overflow-hidden">
-        {/* Accent glow */}
-        <div className="absolute top-0 right-0 w-48 h-48 pointer-events-none blur-[80px] opacity-10" style={{ background: "#b5ff00" }} />
+    <div className="min-h-screen bg-background text-foreground py-4 sm:py-16 px-3 sm:px-6" style={{ fontFamily: "'Outfit', sans-serif" }}>
+      <div className="max-w-xl mx-auto bg-card border border-border p-4 sm:p-8 md:p-10 rounded-xl relative">
+        {/* Accent glow (clipped on its own so the sticky bars can still stick) */}
+        <div className="absolute inset-0 overflow-hidden rounded-xl pointer-events-none">
+          <div className="absolute top-0 right-0 w-48 h-48 blur-[80px] opacity-10" style={{ background: "#b5ff00" }} />
+        </div>
 
         {/* HEADER */}
-        <div className="text-center mb-8">
-          <div className="text-xs tracking-[0.3em] uppercase text-primary mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+        <div className="text-center mb-5 sm:mb-8">
+          <div className="text-[13px] tracking-[0.15em] uppercase text-primary mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
             In The Fold TCG
           </div>
           <h1 className="text-3xl md:text-4xl font-bold uppercase" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>
             Custom Studio
           </h1>
-          <p className="text-xs text-muted-foreground mt-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+          <p className="text-[13px] text-foreground/80 mt-2" style={{ fontFamily: "'Space Mono', monospace" }}>
             Design your custom items below.
           </p>
         </div>
 
         {!submitted ? (
-          <form onSubmit={handleSubmitAndPay} className="space-y-8">
+          <form onSubmit={handleSubmitAndPay} className="space-y-6">
             {/* === CUSTOMER INFORMATION === */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-6 border-b border-border">
               <div>
-                <label className="block text-xs uppercase tracking-wider text-muted-foreground mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
                   Customer Name <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -306,12 +389,12 @@ export default function CustomCard() {
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder="e.g. Jane Doe"
-                  className="w-full px-4 py-3 bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary/50"
+                  className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50"
                   style={{ fontFamily: "'Space Mono', monospace" }}
                 />
               </div>
               <div>
-                <label className="block text-xs uppercase tracking-wider text-muted-foreground mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
                   Customer Phone <span className="text-red-500">*</span>
                 </label>
                 <input
@@ -320,7 +403,7 @@ export default function CustomCard() {
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
                   placeholder="e.g. 555-123-4567"
-                  className="w-full px-4 py-3 bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary/50"
+                  className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50"
                   style={{ fontFamily: "'Space Mono', monospace" }}
                 />
               </div>
@@ -328,7 +411,7 @@ export default function CustomCard() {
 
             {/* === ORDER TYPE: three tiles across === */}
             <div className="pb-6 border-b border-border">
-              <label className="block text-xs uppercase tracking-wider text-muted-foreground mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+              <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
                 What are you ordering?
               </label>
               <div className="grid grid-cols-3 gap-2 sm:gap-4">
@@ -342,16 +425,16 @@ export default function CustomCard() {
                     type="button"
                     onClick={() => switchOrderType(t.type)}
                     aria-pressed={orderType === t.type}
-                    className={`h-full p-3 sm:p-4 border text-center transition-all flex flex-col items-center gap-2 ${orderType === t.type ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground hover:border-primary/40"}`}
+                    className={`h-full p-2 sm:p-4 border text-center transition-all flex flex-col items-center gap-1.5 ${orderType === t.type ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-foreground/80 hover:border-primary/40"}`}
                   >
                     {t.icon}
-                    <div className="font-bold uppercase text-[11px] sm:text-xs leading-tight" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>{t.title}</div>
-                    <div className="text-[10px] opacity-80" style={{ fontFamily: "'Space Mono', monospace" }}>{t.price}</div>
+                    <div className="font-bold uppercase text-[13px] sm:text-base leading-tight" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>{t.title}</div>
+                    <div className="text-xl font-bold leading-none" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>{t.price}</div>
                     {t.desc && (
-                      <div className="text-[9px] opacity-80 leading-tight" style={{ fontFamily: "'Space Mono', monospace" }}>{t.desc}</div>
+                      <div className="text-[13px] leading-snug opacity-90">{t.desc}</div>
                     )}
                     {t.type === "sticker" && SHOW_STICKER_PROMO && (
-                      <div className="text-[9px] text-primary leading-tight" style={{ fontFamily: "'Space Mono', monospace" }}>{STICKER_PROMO_TEXT}</div>
+                      <div className="text-[13px] font-medium text-primary leading-snug">{STICKER_PROMO_TEXT}</div>
                     )}
                   </button>
                 ))}
@@ -360,12 +443,12 @@ export default function CustomCard() {
 
             {/* === PRIMARY SECTION === */}
             <div className="space-y-6 pb-6 border-b border-border">
-              <div className="text-sm font-bold uppercase text-primary tracking-wider" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>
+              <div className="text-base font-bold uppercase text-primary tracking-wider" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>
                 {isSticker ? (
                   <>
                     Sticker Sheet (<WasPrice />${STICKER_SHEET_PRICE})
                     {SHOW_STICKER_PROMO && (
-                      <span className="block text-[10px] font-normal normal-case tracking-normal mt-1" style={{ fontFamily: "'Space Mono', monospace" }}>
+                      <span className="block text-[13px] font-normal normal-case tracking-normal mt-1" style={{ fontFamily: "'Space Mono', monospace" }}>
                         {STICKER_PROMO_TEXT}
                       </span>
                     )}
@@ -377,7 +460,7 @@ export default function CustomCard() {
 
               {/* Card Style */}
               <div>
-                <label className="block text-xs uppercase tracking-wider text-muted-foreground mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
                   Card Style <span className="text-red-500">*</span>
                 </label>
                 <div className="grid grid-cols-2 gap-4">
@@ -385,13 +468,13 @@ export default function CustomCard() {
                   <button
                     type="button"
                     onClick={() => setCardType("basic")}
-                    className={`p-4 border text-left transition-all flex items-center gap-3.5 ${cardType === "basic" ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground hover:border-primary/40"}`}
+                    className={`p-4 border text-left transition-all flex items-center gap-3.5 ${cardType === "basic" ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-foreground/80 hover:border-primary/40"}`}
                   >
                     <CardIcon />
                     <div>
-                      <div className="font-bold uppercase text-xs" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>1/2 Art</div>
+                      <div className="font-bold uppercase text-[13px]" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>1/2 Art</div>
                       {!isSticker && (
-                        <div className="text-[10px] opacity-80 mt-0.5" style={{ fontFamily: "'Space Mono', monospace" }}>${cardBase}</div>
+                        <div className="text-[13px] opacity-90 mt-0.5" style={{ fontFamily: "'Space Mono', monospace" }}>${cardBase}</div>
                       )}
                     </div>
                   </button>
@@ -400,7 +483,7 @@ export default function CustomCard() {
                   <button
                     type="button"
                     onClick={() => setCardType("fullart")}
-                    className={`p-4 border text-left transition-all flex items-center gap-3.5 ${cardType === "fullart" ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground hover:border-primary/40"}`}
+                    className={`p-4 border text-left transition-all flex items-center gap-3.5 ${cardType === "fullart" ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-foreground/80 hover:border-primary/40"}`}
                   >
                     <svg className="w-8 h-8 shrink-0" viewBox="0 0 24 32" fill="none" stroke="currentColor" strokeWidth="1.5">
                       <rect x="1" y="1" width="22" height="30" rx="3" />
@@ -408,9 +491,9 @@ export default function CustomCard() {
                       <circle cx="12" cy="12" r="4" fill="currentColor" fillOpacity="0.3" />
                     </svg>
                     <div>
-                      <div className="font-bold uppercase text-xs" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Full Art</div>
+                      <div className="font-bold uppercase text-[13px]" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Full Art</div>
                       {!isSticker && (
-                        <div className="text-[10px] opacity-80 mt-0.5" style={{ fontFamily: "'Space Mono', monospace" }}>${cardBase}</div>
+                        <div className="text-[13px] opacity-90 mt-0.5" style={{ fontFamily: "'Space Mono', monospace" }}>${cardBase}</div>
                       )}
                     </div>
                   </button>
@@ -419,13 +502,13 @@ export default function CustomCard() {
 
               {/* Pokémon Type (both card styles) */}
               <div>
-                <label className="block text-xs uppercase tracking-wider text-muted-foreground mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
                   Pokémon Type <span className="text-red-500">*</span>
                 </label>
                 <select
                   value={pokemonType}
                   onChange={(e) => setPokemonType(e.target.value)}
-                  className="w-full px-4 py-3 bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary/50"
+                  className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50"
                   style={{ fontFamily: "'Space Mono', monospace" }}
                 >
                   <option value="Fire">Fire Type</option>
@@ -441,7 +524,7 @@ export default function CustomCard() {
               {/* Name & Attack */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs uppercase tracking-wider text-muted-foreground mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                  <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
                     Name at Top of Card <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -450,12 +533,12 @@ export default function CustomCard() {
                     value={cardName}
                     onChange={(e) => setCardName(e.target.value)}
                     placeholder="e.g. Trainer Mike"
-                    className="w-full px-4 py-3 bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary/50"
+                    className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50"
                     style={{ fontFamily: "'Space Mono', monospace" }}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs uppercase tracking-wider text-muted-foreground mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                  <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
                     HP (up to 4 digits) <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -467,12 +550,12 @@ export default function CustomCard() {
                     value={hp}
                     onChange={(e) => setHp(e.target.value.replace(/\D/g, "").slice(0, 4))}
                     placeholder="e.g. 120"
-                    className="w-full px-4 py-3 bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary/50"
+                    className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50"
                     style={{ fontFamily: "'Space Mono', monospace" }}
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <label className="block text-xs uppercase tracking-wider text-muted-foreground mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                  <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
                     Attack / Ability & Text <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -481,30 +564,39 @@ export default function CustomCard() {
                     value={attackName}
                     onChange={(e) => setAttackName(e.target.value)}
                     placeholder="e.g. Strike - 100"
-                    className="w-full px-4 py-3 bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary/50"
+                    className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50"
                     style={{ fontFamily: "'Space Mono', monospace" }}
                   />
                 </div>
               </div>
 
               {/* Photo Upload */}
-              <div>
-                <label className="block text-xs uppercase tracking-wider text-muted-foreground mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+              <div ref={photoRef}>
+                <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
                   Subject Photo <span className="text-red-500">*</span>
                 </label>
-                <label className="border border-dashed border-border hover:border-primary/50 p-4 flex items-center justify-center cursor-pointer bg-background transition-colors">
-                  <Upload size={18} className="text-primary mr-2" />
-                  <span className="text-xs text-foreground font-medium" style={{ fontFamily: "'Space Mono', monospace" }}>
-                    {photo ? photo.name : "Select photo *"}
+                <label className={`border border-dashed p-4 flex items-center justify-center cursor-pointer bg-background transition-colors ${photoMissing ? "border-red-500 border-2" : "border-border hover:border-primary/50"}`}>
+                  <Upload size={20} className="text-primary mr-2" />
+                  <span className="text-base text-foreground font-medium" style={{ fontFamily: "'Space Mono', monospace" }}>
+                    {photo ? photo.name : "Tap to add a photo *"}
                   </span>
                   <input
                     type="file"
                     accept="image/*"
-                    required
-                    onChange={(e) => e.target.files && setPhoto(e.target.files[0])}
+                    onChange={(e) => {
+                      if (e.target.files && e.target.files[0]) {
+                        setPhoto(e.target.files[0]);
+                        setPhotoMissing(false);
+                      }
+                    }}
                     className="hidden"
                   />
                 </label>
+                {photoMissing && (
+                  <p className="mt-2 text-base font-bold text-red-400" role="alert">
+                    Please add a photo so we can make your item.
+                  </p>
+                )}
               </div>
 
               {/* Primary Add-ons (cards only, stickers can't have holo or a holder) */}
@@ -520,7 +612,7 @@ export default function CustomCard() {
                       }}
                       className="accent-primary"
                     />
-                    <span className="text-xs" style={{ fontFamily: "'Space Mono', monospace" }}>
+                    <span className="text-[13px]" style={{ fontFamily: "'Space Mono', monospace" }}>
                       Add Holo Layer <strong className="text-primary">(+${ADDON_PRICE})</strong>
                     </span>
                   </label>
@@ -532,7 +624,7 @@ export default function CustomCard() {
                       onChange={(e) => setHasHolder(e.target.checked)}
                       className="accent-primary"
                     />
-                    <span className="text-xs" style={{ fontFamily: "'Space Mono', monospace" }}>
+                    <span className="text-[13px]" style={{ fontFamily: "'Space Mono', monospace" }}>
                       Magnetic Holder <strong className="text-primary">(+${ADDON_PRICE})</strong>
                     </span>
                   </label>
@@ -543,14 +635,14 @@ export default function CustomCard() {
               {/* Holo pattern: appears once Add Holo is checked */}
               {!isSticker && hasHolo && (
                 <div>
-                  <label className="block text-xs uppercase tracking-wider text-muted-foreground mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                  <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
                     Holo Pattern <span className="text-red-500">*</span>
                   </label>
                   <select
                     value={holoPattern}
                     onChange={(e) => setHoloPattern(e.target.value)}
                     required
-                    className="w-full px-4 py-3 bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary/50"
+                    className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50"
                     style={{ fontFamily: "'Space Mono', monospace" }}
                   >
                     <option value="" disabled>Choose a holo pattern</option>
@@ -570,7 +662,7 @@ export default function CustomCard() {
                   setHasDuplicate(true);
                   setDupIsSlab(isSlab); // starts matching the primary, but it's their choice
                 }}
-                className="w-full py-3 border border-dashed border-border text-xs uppercase tracking-widest text-muted-foreground hover:text-primary hover:border-primary/50 transition-colors flex items-center justify-center gap-2"
+                className="w-full py-3 border border-dashed border-border text-[13px] uppercase tracking-widest text-foreground/80 hover:text-primary hover:border-primary/50 transition-colors flex items-center justify-center gap-2"
                 style={{ fontFamily: "'Space Mono', monospace" }}
               >
                 <Plus size={16} />{" "}
@@ -581,13 +673,13 @@ export default function CustomCard() {
             ) : (
               <div className="mt-6 pt-6 border-t border-border">
                 <div className="flex justify-between items-center mb-4">
-                  <span className="font-bold text-sm uppercase tracking-wider" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>
+                  <span className="font-bold text-base uppercase tracking-wider" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>
                     {isSlab ? "Duplicate" : `Duplicate Card ($${CARD_DUPLICATE_PRICE})`}
                   </span>
                   <button
                     type="button"
                     onClick={() => setHasDuplicate(false)}
-                    className="text-xs text-red-500 hover:underline"
+                    className="text-[13px] text-red-500 hover:underline"
                     style={{ fontFamily: "'Space Mono', monospace" }}
                   >
                     [Remove Duplicate]
@@ -600,12 +692,12 @@ export default function CustomCard() {
                     type="button"
                     onClick={() => setDupIsSlab(false)}
                     aria-pressed={!dupSlab}
-                    className={`p-4 border text-left transition-all flex items-center gap-3.5 ${!dupSlab ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground hover:border-primary/40"}`}
+                    className={`p-4 border text-left transition-all flex items-center gap-3.5 ${!dupSlab ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-foreground/80 hover:border-primary/40"}`}
                   >
                     <CardIcon />
                     <div>
-                      <div className="font-bold uppercase text-xs" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Duplicate Card</div>
-                      <div className="text-[10px] opacity-80 mt-0.5" style={{ fontFamily: "'Space Mono', monospace" }}>${CARD_DUPLICATE_PRICE}</div>
+                      <div className="font-bold uppercase text-[13px]" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Duplicate Card</div>
+                      <div className="text-[13px] opacity-90 mt-0.5" style={{ fontFamily: "'Space Mono', monospace" }}>${CARD_DUPLICATE_PRICE}</div>
                     </div>
                   </button>
                   <button
@@ -615,13 +707,13 @@ export default function CustomCard() {
                       setDupHolder(false); // a slab replaces the magnetic holder
                     }}
                     aria-pressed={dupSlab}
-                    className={`p-4 border text-left transition-all flex items-center gap-3.5 ${dupSlab ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground hover:border-primary/40"}`}
+                    className={`p-4 border text-left transition-all flex items-center gap-3.5 ${dupSlab ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-foreground/80 hover:border-primary/40"}`}
                   >
                     <SlabIcon />
                     <div>
-                      <div className="font-bold uppercase text-xs" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Duplicate Slab</div>
-                      <div className="text-[10px] opacity-80 mt-0.5" style={{ fontFamily: "'Space Mono', monospace" }}>${SLAB_DUPLICATE_PRICE} · half off</div>
-                      <div className="text-[10px] text-primary mt-1" style={{ fontFamily: "'Space Mono', monospace" }}>{CREDIT}</div>
+                      <div className="font-bold uppercase text-[13px]" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Duplicate Slab</div>
+                      <div className="text-[13px] opacity-90 mt-0.5" style={{ fontFamily: "'Space Mono', monospace" }}>${SLAB_DUPLICATE_PRICE} · half off</div>
+                      <div className="text-[13px] text-primary mt-1" style={{ fontFamily: "'Space Mono', monospace" }}>{CREDIT}</div>
                     </div>
                   </button>
                 </div>
@@ -638,7 +730,7 @@ export default function CustomCard() {
                       }}
                       className="accent-primary"
                     />
-                    <span className="text-xs" style={{ fontFamily: "'Space Mono', monospace" }}>
+                    <span className="text-[13px]" style={{ fontFamily: "'Space Mono', monospace" }}>
                       Add Holo Layer <strong className="text-primary">(+${ADDON_PRICE})</strong>
                     </span>
                   </label>
@@ -650,7 +742,7 @@ export default function CustomCard() {
                         onChange={(e) => setDupHolder(e.target.checked)}
                         className="accent-primary"
                       />
-                      <span className="text-xs" style={{ fontFamily: "'Space Mono', monospace" }}>
+                      <span className="text-[13px]" style={{ fontFamily: "'Space Mono', monospace" }}>
                         Magnetic Holder <strong className="text-primary">(+${ADDON_PRICE})</strong>
                       </span>
                     </label>
@@ -658,14 +750,14 @@ export default function CustomCard() {
                 </div>
                 {dupHolo && (
                   <div className="mt-4">
-                    <label className="block text-xs uppercase tracking-wider text-muted-foreground mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                    <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
                       Duplicate Holo Pattern <span className="text-red-500">*</span>
                     </label>
                     <select
                       value={dupHoloPattern}
                       onChange={(e) => setDupHoloPattern(e.target.value)}
                       required
-                      className="w-full px-4 py-3 bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary/50"
+                      className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50"
                       style={{ fontFamily: "'Space Mono', monospace" }}
                     >
                       <option value="" disabled>Choose a holo pattern</option>
@@ -680,18 +772,18 @@ export default function CustomCard() {
 
             {/* STICKER SHEET TILE. On card and slab orders this tile IS the Bundle Deal: tap to add the first sheet, then add extra sheets from the dropdown inside the same tile. */}
             <div
-              className={`border transition-all ${stickersOn ? "border-primary bg-primary/10 text-primary" : isSticker ? "border-border bg-background text-muted-foreground hover:border-primary/40" : "border-primary/30 bg-primary/5 text-foreground hover:border-primary/60"}`}
+              className={`border transition-all ${stickersOn ? "border-primary bg-primary/10 text-primary" : isSticker ? "border-border bg-background text-foreground/80 hover:border-primary/40" : "border-primary/30 bg-primary/5 text-foreground hover:border-primary/60"}`}
             >
               {isSticker ? (
                 <div className="p-4 flex items-center gap-3.5">
                   <StickerSheetIcon />
                   <div className="flex-1">
-                    <div className="font-bold uppercase text-sm" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Add a Second Sticker Sheet for <WasPrice />${EXTRA_STICKER_SHEET_PRICE}</div>
-                    <div className="text-[10px] opacity-80 mt-0.5" style={{ fontFamily: "'Space Mono', monospace" }}>
+                    <div className="font-bold uppercase text-base" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Add a Second Sticker Sheet for <WasPrice />${EXTRA_STICKER_SHEET_PRICE}</div>
+                    <div className="text-[13px] opacity-90 mt-0.5" style={{ fontFamily: "'Space Mono', monospace" }}>
                       9 stickers (3 rows of 3) per sheet
                     </div>
                     {SHOW_STICKER_PROMO && (
-                      <div className="text-[10px] text-primary mt-1" style={{ fontFamily: "'Space Mono', monospace" }}>
+                      <div className="text-[13px] text-primary mt-1" style={{ fontFamily: "'Space Mono', monospace" }}>
                         {STICKER_PROMO_TEXT}
                       </div>
                     )}
@@ -706,20 +798,20 @@ export default function CustomCard() {
                 >
                   <StickerSheetIcon />
                   <div className="flex-1">
-                    <div className="text-[10px] tracking-[0.3em] uppercase text-primary mb-1" style={{ fontFamily: "'Space Mono', monospace" }}>
+                    <div className="text-[13px] tracking-[0.15em] uppercase text-primary mb-1" style={{ fontFamily: "'Space Mono', monospace" }}>
                       Bundle Deal · {CREDIT}
                     </div>
-                    <div className="font-bold uppercase text-sm" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Add a Sticker Sheet to Your {isSlab ? "Slab" : "Card"}</div>
-                    <div className="text-[10px] opacity-80 mt-0.5" style={{ fontFamily: "'Space Mono', monospace" }}>
+                    <div className="font-bold uppercase text-base" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Add a Sticker Sheet to Your {isSlab ? "Slab" : "Card"}</div>
+                    <div className="text-[13px] opacity-90 mt-0.5" style={{ fontFamily: "'Space Mono', monospace" }}>
                       {isSlab
                         ? `Sticker sheet +$${STICKER_ADDON_PRICE} with your slab`
                         : `Custom Card + Sticker Sheet = $${BUNDLE_PRICE} (save $${BUNDLE_SAVINGS})`}
                     </div>
-                    <div className="text-[10px] opacity-80" style={{ fontFamily: "'Space Mono', monospace" }}>
+                    <div className="text-[13px] opacity-90" style={{ fontFamily: "'Space Mono', monospace" }}>
                       9 stickers (3 rows of 3) per sheet
                     </div>
                   </div>
-                  <span className="text-[10px] uppercase tracking-widest shrink-0" style={{ fontFamily: "'Space Mono', monospace" }}>
+                  <span className="text-[13px] uppercase tracking-widest shrink-0" style={{ fontFamily: "'Space Mono', monospace" }}>
                     {bundleActive ? "Added" : "+ Add"}
                   </span>
                 </button>
@@ -729,11 +821,11 @@ export default function CustomCard() {
                 <div className={`px-4 pb-4 ${isSticker ? "" : "border-t border-border pt-4"}`}>
                   {!isSticker && (
                     <>
-                      <div className="font-bold uppercase text-sm mb-1" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>
+                      <div className="font-bold uppercase text-base mb-1" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>
                         Add a Second Sticker Sheet for <WasPrice />${EXTRA_STICKER_SHEET_PRICE}
                       </div>
                       {SHOW_STICKER_PROMO && (
-                        <div className="text-[10px] text-primary mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                        <div className="text-[13px] text-primary mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
                           {STICKER_PROMO_TEXT}
                         </div>
                       )}
@@ -741,7 +833,7 @@ export default function CustomCard() {
                   )}
                   <label
                     htmlFor="sticker-qty"
-                    className="block text-[10px] uppercase tracking-wider opacity-80 mb-2"
+                    className="block text-[13px] uppercase tracking-wider opacity-90 mb-2"
                     style={{ fontFamily: "'Space Mono', monospace" }}
                   >
                     Extra Sheets: <WasPrice />${EXTRA_STICKER_SHEET_PRICE} each
@@ -750,7 +842,7 @@ export default function CustomCard() {
                     id="sticker-qty"
                     value={stickerQty}
                     onChange={(e) => setStickerQty(Number(e.target.value))}
-                    className="w-full px-4 py-3 bg-background border border-border text-sm text-foreground focus:outline-none focus:border-primary/50"
+                    className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50"
                     style={{ fontFamily: "'Space Mono', monospace" }}
                   >
                     {Array.from({ length: MAX_STICKER_SHEETS + 1 }, (_, n) => n).map((n) => (
@@ -767,39 +859,65 @@ export default function CustomCard() {
               )}
             </div>
 
-            {/* LIVE TOTAL & SUBMIT BAR */}
-            <div className="pt-4 border-t border-border flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-              <div>
-                <div className="text-[10px] uppercase text-muted-foreground tracking-widest" style={{ fontFamily: "'Space Mono', monospace" }}>
-                  Total Price
+            {/* STICKY TOTAL & SUBMIT BAR: always visible at the bottom of the phone screen */}
+            <div
+              className="sticky bottom-0 z-30 -mx-4 sm:-mx-8 md:-mx-10 px-4 sm:px-8 md:px-10 pt-3 bg-card/95 backdrop-blur border-t border-border shadow-[0_-8px_20px_rgba(0,0,0,0.45)]"
+              style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-[13px] uppercase text-foreground/80 tracking-widest" style={{ fontFamily: "'Space Mono', monospace" }}>
+                    Total
+                  </div>
+                  <div data-testid="total" className="text-3xl font-bold text-primary leading-none" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>
+                    ${totalPrice}.00
+                  </div>
                 </div>
-                <div className="text-2xl font-bold text-primary" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>
-                  ${totalPrice}.00
-                </div>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="flex-1 sm:flex-none px-6 py-4 bg-primary text-primary-foreground text-base tracking-widest uppercase font-bold hover:opacity-90 transition-opacity flex items-center justify-center gap-2 cursor-pointer"
+                  style={{ fontFamily: "'Space Mono', monospace" }}
+                >
+                  <CreditCard size={18} /> Submit Order
+                </button>
               </div>
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="px-4 sm:px-8 py-4 bg-primary text-primary-foreground text-xs tracking-widest uppercase font-bold hover:opacity-90 transition-opacity flex items-center justify-center gap-2 cursor-pointer w-full sm:w-auto"
-                style={{ fontFamily: "'Space Mono', monospace" }}
-              >
-                {isSubmitting ? (
-                  <span>Processing...</span>
-                ) : (
-                  <>
-                    <CreditCard size={16} /> Submit Order (${totalPrice})
-                  </>
-                )}
-              </button>
             </div>
           </form>
         ) : (
-          <div className="text-center py-8 space-y-4">
-            <CheckCircle2 size={48} className="text-primary mx-auto" />
-            <h2 className="text-2xl font-bold uppercase" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>
-              Order Queued Successfully!
+          <div className="text-center py-2 space-y-5">
+            <CheckCircle2 size={56} className="text-primary mx-auto" />
+            <h2 className="text-3xl font-bold uppercase" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>
+              Order Received!
             </h2>
-            <p className="text-xs text-muted-foreground max-w-sm mx-auto leading-relaxed" style={{ fontFamily: "'Space Mono', monospace" }}>
+
+            <div className="border-2 border-primary bg-primary/10 py-5 px-3">
+              <div className="text-[13px] uppercase tracking-widest text-foreground/80" style={{ fontFamily: "'Space Mono', monospace" }}>Your order number</div>
+              <div data-testid="order-number" className="text-4xl font-bold tracking-wider text-primary mt-1" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>
+                {submittedOrder?.orderId}
+              </div>
+            </div>
+
+            <p className="text-lg font-bold leading-snug">
+              Screenshot this page and show it at our table to check out.
+            </p>
+
+            <div className="text-left border border-border bg-background p-4 space-y-2 text-base">
+              <div className="flex justify-between gap-3"><span className="text-foreground/80">Name</span><strong>{submittedOrder?.customerName}</strong></div>
+              <div className="flex justify-between gap-3"><span className="text-foreground/80">Item</span><strong className="text-right">{submittedOrder?.cardSummary}</strong></div>
+              {submittedOrder?.duplicateSummary ? (
+                <div className="flex justify-between gap-3"><span className="text-foreground/80">Duplicate</span><strong className="text-right">{submittedOrder.duplicateSummary}</strong></div>
+              ) : null}
+              {submittedOrder?.stickerSummary ? (
+                <div className="flex justify-between gap-3"><span className="text-foreground/80">Stickers</span><strong className="text-right">{submittedOrder.stickerSummary}</strong></div>
+              ) : null}
+              <div className="flex justify-between items-center gap-3 border-t border-border pt-3 text-xl">
+                <span>Total</span>
+                <strong className="text-primary">${submittedOrder?.orderTotal}.00</strong>
+              </div>
+            </div>
+
+            <p className="text-[13px] text-foreground/80 max-w-sm mx-auto leading-relaxed" style={{ fontFamily: "'Space Mono', monospace" }}>
               Order of ${totalPrice}.00 submitted. Please see us to checkout before your items go to production. {" "}
               {isSticker
                 ? "Your sticker sheet is locked in and heading to the print station!"
@@ -808,6 +926,7 @@ export default function CustomCard() {
             <button
               onClick={() => {
                 setSubmitted(false);
+                setSubmittedOrder(null);
                 setPhoto(null);
                 setHasDuplicate(false);
                 setHasHolo(false);
@@ -820,7 +939,7 @@ export default function CustomCard() {
                 setBundle(false);
                 setStickerQty(0);
               }}
-              className="px-6 py-3 border border-border text-xs tracking-widest uppercase hover:text-primary transition-colors mt-4"
+              className="px-6 py-4 border border-border text-base tracking-widest uppercase hover:text-primary transition-colors mt-2"
               style={{ fontFamily: "'Space Mono', monospace" }}
             >
               Create Another Order
@@ -828,6 +947,42 @@ export default function CustomCard() {
           </div>
         )}
       </div>
+
+      {/* Sending / couldn't-send screen */}
+      {(isSubmitting || submitError) && (
+        <div className="fixed inset-0 z-50 bg-background/95 flex items-center justify-center px-6">
+          <div className="max-w-sm w-full text-center space-y-5">
+            {isSubmitting ? (
+              <>
+                <div className="mx-auto w-14 h-14 rounded-full border-4 border-primary border-t-transparent animate-spin" />
+                <div className="text-2xl font-bold uppercase" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Sending your order…</div>
+                <p className="text-lg leading-snug">Please keep this page open until you see your order number.</p>
+              </>
+            ) : (
+              <>
+                <div className="text-2xl font-bold uppercase text-red-400" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Not sent yet</div>
+                <p className="text-lg leading-snug">{submitError}</p>
+                <button
+                  type="button"
+                  onClick={submitOrder}
+                  className="w-full px-6 py-4 bg-primary text-primary-foreground text-base tracking-widest uppercase font-bold"
+                  style={{ fontFamily: "'Space Mono', monospace" }}
+                >
+                  Retry
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSubmitError("")}
+                  className="w-full px-6 py-3 border border-border text-base tracking-widest uppercase"
+                  style={{ fontFamily: "'Space Mono', monospace" }}
+                >
+                  Back to the form
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
