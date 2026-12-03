@@ -23,6 +23,8 @@ const SHIPPING_PRICE = 5;
 const PICKUP_SHOW = "West Valley TCG Expo";
 const PICKUP_DETAILS = "Dec 5-6 · Tables 8-9 · 20570 W Roosevelt St, Buckeye, AZ";
 
+const GRADES = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]; // grade choices for custom slabs
+
 const HOLO_PATTERNS = ["Hearts", "Stars", "Rainbow", "Prism"]; // choices once Add Holo is checked
 
 // Every bundle, deal and special is credited to the expo
@@ -90,8 +92,8 @@ function SlabIcon() {
 const SAVE_KEY = "itf-custom-studio-online-v1";
 
 // "Slab + Holo (Stars) + Magnetic Holder": used on the sheet and in the live preview
-const describeFinish = (slab: boolean, holo: boolean, holder: boolean, pattern = "") =>
-  [slab ? "Slab" : "Card", holo ? (pattern ? `Holo (${pattern})` : "Holo") : "", holder && !slab ? "Magnetic Holder" : ""]
+const describeFinish = (slab: boolean, holo: boolean, holder: boolean, pattern = "", grade = "") =>
+  [slab ? (grade ? `Slab Grade ${grade}` : "Slab") : "Card", holo ? (pattern ? `Holo (${pattern})` : "Holo") : "", holder && !slab ? "Magnetic Holder" : ""]
     .filter(Boolean)
     .join(" + ");
 
@@ -113,6 +115,8 @@ export default function CustomCardOnline() {
   const [stateRegion, setStateRegion] = useState("");
   const [zip, setZip] = useState("");
   const [notes, setNotes] = useState("");
+  const [grade, setGrade] = useState("10"); // slab grade 1-10
+  const [dupGrade, setDupGrade] = useState("10");
   const [deliveryMethod, setDeliveryMethod] = useState<"ship" | "pickup">("ship");
   const [cardType, setCardType] = useState<"basic" | "fullart">("basic");
   const [pokemonType, setPokemonType] = useState("Fire");
@@ -164,6 +168,8 @@ export default function CustomCardOnline() {
         setStateRegion(d.stateRegion || "");
         setZip(d.zip || "");
         setNotes(d.notes || "");
+        if (GRADES.map(String).includes(String(d.grade))) setGrade(String(d.grade));
+        if (GRADES.map(String).includes(String(d.dupGrade))) setDupGrade(String(d.dupGrade));
         if (d.deliveryMethod === "pickup" || d.deliveryMethod === "ship") setDeliveryMethod(d.deliveryMethod);
         setPokemonType(d.pokemonType || "Fire");
         setCardName(d.cardName || "");
@@ -190,10 +196,10 @@ export default function CustomCardOnline() {
     try {
       localStorage.setItem(
         SAVE_KEY,
-        JSON.stringify({ orderType, cardType, customerName, customerPhone, customerEmail, street, apt, city, stateRegion, zip, notes, deliveryMethod, pokemonType, cardName, attackName, hp, hasHolo, holoPattern, hasHolder, hasDuplicate, dupHolo, dupHoloPattern, dupHolder, dupIsSlab, bundle, stickerQty })
+        JSON.stringify({ orderType, cardType, customerName, customerPhone, customerEmail, street, apt, city, stateRegion, zip, notes, deliveryMethod, grade, dupGrade, pokemonType, cardName, attackName, hp, hasHolo, holoPattern, hasHolder, hasDuplicate, dupHolo, dupHoloPattern, dupHolder, dupIsSlab, bundle, stickerQty })
       );
     } catch {}
-  }, [restored, submitted, orderType, cardType, customerName, customerPhone, customerEmail, street, apt, city, stateRegion, zip, notes, deliveryMethod, pokemonType, cardName, attackName, hp, hasHolo, holoPattern, hasHolder, hasDuplicate, dupHolo, dupHoloPattern, dupHolder, dupIsSlab, bundle, stickerQty]);
+  }, [restored, submitted, orderType, cardType, customerName, customerPhone, customerEmail, street, apt, city, stateRegion, zip, notes, deliveryMethod, grade, dupGrade, pokemonType, cardName, attackName, hp, hasHolo, holoPattern, hasHolder, hasDuplicate, dupHolo, dupHoloPattern, dupHolder, dupIsSlab, bundle, stickerQty]);
 
   const isSticker = orderType === "sticker";
   const isSlab = orderType === "slab";
@@ -322,9 +328,11 @@ export default function CustomCardOnline() {
           cardName: cardName,
           attackName: attackName,
           hp: hp,
+          grade: isSlab ? grade : "",
+          dupGrade: dupSlab ? dupGrade : "",
           pokemonType: pokemonType,
-          cardSummary: isSticker ? "Stickers only (no card)" : `${styleLabel}: ${finish(isSlab, hasHolo, hasHolder, holoPattern)}`,
-          duplicateSummary: !isSticker && hasDuplicate ? finish(dupSlab, dupHolo, dupHolder, dupHoloPattern) : "",
+          cardSummary: isSticker ? "Stickers only (no card)" : `${styleLabel}: ${finish(isSlab, hasHolo, hasHolder, holoPattern, isSlab ? grade : "")}`,
+          duplicateSummary: !isSticker && hasDuplicate ? finish(dupSlab, dupHolo, dupHolder, dupHoloPattern, dupSlab ? dupGrade : "") : "",
           stickerSummary:
             stickerSheets > 0
               ? isSticker
@@ -624,6 +632,19 @@ export default function CustomCardOnline() {
                 </select>
               </div>
 
+              {isSlab && (
+                <div>
+                  <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                    Slab Grade <span className="text-red-500">*</span>
+                  </label>
+                  <select value={grade} onChange={(e) => setGrade(e.target.value)} required className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50" style={{ fontFamily: "'Space Mono', monospace" }}>
+                    {GRADES.map((g) => (
+                      <option key={g} value={g}>Grade {g}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               {/* Name & Attack */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
@@ -821,6 +842,19 @@ export default function CustomCardOnline() {
                   </button>
                 </div>
                 )}
+
+                {dupSlab && (
+                <div className="mb-4">
+                  <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                    Duplicate Slab Grade <span className="text-red-500">*</span>
+                  </label>
+                  <select value={dupGrade} onChange={(e) => setDupGrade(e.target.value)} required className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50" style={{ fontFamily: "'Space Mono', monospace" }}>
+                    {GRADES.map((g) => (
+                      <option key={g} value={g}>Grade {g}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
                 <div className="grid grid-cols-2 gap-4">
                   <label className="flex items-center gap-3 p-3 border border-border bg-background cursor-pointer hover:border-primary/50">
