@@ -970,7 +970,7 @@ export default function CustomCardOnline() {
             </div>
 
             <p className="text-lg font-bold leading-snug">
-              Next step: we will email you an invoice from Chase. Pay it and we start your order!
+              Your invoice is on its way! Keep an eye on your inbox (and your spam folder).
             </p>
 
             <div className="text-left border border-border bg-background p-4 space-y-2 text-base">
@@ -991,7 +991,7 @@ export default function CustomCardOnline() {
             </div>
 
             <p className="text-[13px] text-foreground/80 max-w-sm mx-auto leading-relaxed" style={{ fontFamily: "'Space Mono', monospace" }}>
-              Order of ${submittedOrder?.orderTotal}.00 received. Your items go to production once the invoice is paid. Keep your order number handy if you have questions.
+              Order of ${submittedOrder?.orderTotal}.00 received. We will email a secure invoice from Sixfold Holdings (the company behind In The Fold TCG) to the address above. Once it is paid, your custom creation goes straight into production and we pack it up to ship. Questions? Reply to the invoice or message us with your order number.
             </p>
             <button
               onClick={() => {
