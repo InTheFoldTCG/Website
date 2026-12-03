@@ -14,6 +14,7 @@ import { Links } from './pages/Linktree.tsx'; // or whatever path you used
 import { ImageWithFallback } from "./components/figma/ImageWithFallback";
 import logo from "@/imports/Logo — seamless export.svg";
 import CustomCard from "./pages/customcard";
+import CustomStudioOnline from "./pages/customstudioonline";
 import { PrivacyPolicy } from "./privacypolicy";
 const GAMES = [
   {
@@ -102,6 +103,9 @@ export default function App() {
   const [subscribed, setSubscribed] = useState(false);
 if (window.location.pathname === "/customcard") {
     return <CustomCard />;
+  }
+  if (window.location.pathname === "/customstudio") {
+    return <CustomStudioOnline />;
   }
 
   if (window.location.pathname === "/privacy") {
