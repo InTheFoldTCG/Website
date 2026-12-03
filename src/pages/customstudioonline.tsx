@@ -19,6 +19,10 @@ const BUNDLE_SAVINGS = CARD_PRICE + STICKER_SHEET_PRICE - BUNDLE_PRICE;
 // ONLINE ORDERS: flat shipping added to every order (change the number to change it everywhere)
 const SHIPPING_PRICE = 5;
 
+// PICKUP: update these when the next show changes
+const PICKUP_SHOW = "West Valley TCG Expo";
+const PICKUP_DETAILS = "Dec 5-6 · Tables 8-9 · 20570 W Roosevelt St, Buckeye, AZ";
+
 const HOLO_PATTERNS = ["Hearts", "Stars", "Rainbow", "Prism"]; // choices once Add Holo is checked
 
 // Every bundle, deal and special is credited to the expo
@@ -97,7 +101,7 @@ export default function CustomCardOnline() {
   }, []);
 
   // What they're ordering: a custom slab, a custom card, or a sticker sheet by itself
-  const [orderType, setOrderType] = useState<"slab" | "card" | "sticker">("card");
+  const [orderType, setOrderType] = useState<"slab" | "card" | "sticker">("slab");
 
   // Primary Card State
   const [customerName, setCustomerName] = useState("");
@@ -109,6 +113,7 @@ export default function CustomCardOnline() {
   const [stateRegion, setStateRegion] = useState("");
   const [zip, setZip] = useState("");
   const [notes, setNotes] = useState("");
+  const [deliveryMethod, setDeliveryMethod] = useState<"ship" | "pickup">("ship");
   const [cardType, setCardType] = useState<"basic" | "fullart">("basic");
   const [pokemonType, setPokemonType] = useState("Fire");
   const [cardName, setCardName] = useState("");
@@ -159,6 +164,7 @@ export default function CustomCardOnline() {
         setStateRegion(d.stateRegion || "");
         setZip(d.zip || "");
         setNotes(d.notes || "");
+        if (d.deliveryMethod === "pickup" || d.deliveryMethod === "ship") setDeliveryMethod(d.deliveryMethod);
         setPokemonType(d.pokemonType || "Fire");
         setCardName(d.cardName || "");
         setAttackName(d.attackName || "");
@@ -184,10 +190,10 @@ export default function CustomCardOnline() {
     try {
       localStorage.setItem(
         SAVE_KEY,
-        JSON.stringify({ orderType, cardType, customerName, customerPhone, customerEmail, street, apt, city, stateRegion, zip, notes, pokemonType, cardName, attackName, hp, hasHolo, holoPattern, hasHolder, hasDuplicate, dupHolo, dupHoloPattern, dupHolder, dupIsSlab, bundle, stickerQty })
+        JSON.stringify({ orderType, cardType, customerName, customerPhone, customerEmail, street, apt, city, stateRegion, zip, notes, deliveryMethod, pokemonType, cardName, attackName, hp, hasHolo, holoPattern, hasHolder, hasDuplicate, dupHolo, dupHoloPattern, dupHolder, dupIsSlab, bundle, stickerQty })
       );
     } catch {}
-  }, [restored, submitted, orderType, cardType, customerName, customerPhone, customerEmail, street, apt, city, stateRegion, zip, notes, pokemonType, cardName, attackName, hp, hasHolo, holoPattern, hasHolder, hasDuplicate, dupHolo, dupHoloPattern, dupHolder, dupIsSlab, bundle, stickerQty]);
+  }, [restored, submitted, orderType, cardType, customerName, customerPhone, customerEmail, street, apt, city, stateRegion, zip, notes, deliveryMethod, pokemonType, cardName, attackName, hp, hasHolo, holoPattern, hasHolder, hasDuplicate, dupHolo, dupHoloPattern, dupHolder, dupIsSlab, bundle, stickerQty]);
 
   const isSticker = orderType === "sticker";
   const isSlab = orderType === "slab";
@@ -244,7 +250,9 @@ export default function CustomCardOnline() {
   };
 
   const itemsTotal = calculateTotal();
-  const totalPrice = itemsTotal + SHIPPING_PRICE; // items + flat shipping
+  const isPickup = deliveryMethod === "pickup";
+  const shippingCost = isPickup ? 0 : SHIPPING_PRICE;
+  const totalPrice = itemsTotal + shippingCost; // items + flat shipping (free for pickup)
 
   // Sends the order. Used by the Submit button and by Retry.
   const submitOrder = () => {
@@ -285,7 +293,7 @@ export default function CustomCardOnline() {
             }
           }
         }
-        lines.push({ label: "Shipping", price: SHIPPING_PRICE });
+        if (!isPickup) lines.push({ label: "Shipping", price: SHIPPING_PRICE });
         const breakdown = lines.map((l) => `${l.label} $${l.price}`).join(" + ");
 
         // Total sticker sheets in the order (the sheet itself on a sticker order, the bundle sheet on a card order)
@@ -298,15 +306,18 @@ export default function CustomCardOnline() {
           customerPhone: customerPhone,
           channel: "online",
           customerEmail: customerEmail,
-          shipStreet: street,
-          shipApt: apt,
-          shipCity: city,
-          shipState: stateRegion,
-          shipZip: zip,
-          shipTo: `${customerName}, ${street}${apt ? " " + apt : ""}, ${city}, ${stateRegion} ${zip}`,
+          deliveryMethod: isPickup ? "pickup" : "ship",
+          shipStreet: isPickup ? "" : street,
+          shipApt: isPickup ? "" : apt,
+          shipCity: isPickup ? "" : city,
+          shipState: isPickup ? "" : stateRegion,
+          shipZip: isPickup ? "" : zip,
+          shipTo: isPickup
+            ? `PICKUP at ${PICKUP_SHOW} (${PICKUP_DETAILS})`
+            : `${customerName}, ${street}${apt ? " " + apt : ""}, ${city}, ${stateRegion} ${zip}`,
           notes: notes,
           itemsTotal: itemsTotal,
-          shipping: SHIPPING_PRICE,
+          shipping: shippingCost,
           orderType: isSticker ? "Sticker Sheet" : isSlab ? "Custom Slab" : "Custom Card",
           cardName: cardName,
           attackName: attackName,
@@ -447,10 +458,36 @@ export default function CustomCardOnline() {
             </div>
 
             {/* === SHIPPING ADDRESS === */}
-            <div className="grid grid-cols-6 gap-4 pb-6 border-b border-border">
-              <div className="col-span-6 text-[13px] tracking-[0.15em] uppercase text-primary" style={{ fontFamily: "'Space Mono', monospace" }}>
-                Ship To (flat ${SHIPPING_PRICE} shipping)
+            <div className="pb-6 border-b border-border space-y-4">
+              <div className="text-[13px] tracking-[0.15em] uppercase text-primary" style={{ fontFamily: "'Space Mono', monospace" }}>
+                How do you want to get it?
               </div>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setDeliveryMethod("ship")}
+                  className={`text-left p-3 border-2 transition-colors ${deliveryMethod === "ship" ? "border-primary bg-primary/10" : "border-border"}`}
+                >
+                  <div className="text-base font-bold uppercase" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Ship it</div>
+                  <div className="text-[13px] text-foreground/80 mt-1">{`$${SHIPPING_PRICE} flat rate`}</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeliveryMethod("pickup")}
+                  className={`text-left p-3 border-2 transition-colors ${deliveryMethod === "pickup" ? "border-primary bg-primary/10" : "border-border"}`}
+                >
+                  <div className="text-base font-bold uppercase" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Pick up at a show</div>
+                  <div className="text-[13px] text-foreground/80 mt-1">{`Free · ${PICKUP_SHOW}`}</div>
+                </button>
+              </div>
+              {isPickup ? (
+                <p className="text-base leading-snug border border-border bg-background p-3">
+                  Pick up at <strong>{PICKUP_SHOW}</strong>
+                  <br />
+                  <span className="text-[13px] text-foreground/80">{PICKUP_DETAILS}</span>
+                </p>
+              ) : (
+              <div className="grid grid-cols-6 gap-4">
               <div className="col-span-6 sm:col-span-4">
                 <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>Street Address <span className="text-red-500">*</span></label>
                 <input type="text" required autoComplete="address-line1" value={street} onChange={(e) => setStreet(e.target.value)} placeholder="123 Main St" className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50" style={{ fontFamily: "'Space Mono', monospace" }} />
@@ -471,6 +508,8 @@ export default function CustomCardOnline() {
                 <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>ZIP <span className="text-red-500">*</span></label>
                 <input type="text" required inputMode="numeric" autoComplete="postal-code" value={zip} onChange={(e) => setZip(e.target.value)} placeholder="85001" className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50" style={{ fontFamily: "'Space Mono', monospace" }} />
               </div>
+              </div>
+              )}
             </div>
 
             {/* === ORDER TYPE: three tiles across === */}
@@ -942,7 +981,7 @@ export default function CustomCardOnline() {
                   <div data-testid="total" className="text-3xl font-bold text-primary leading-none" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>
                     ${totalPrice}.00
                   </div>
-                  <div className="text-[13px] text-foreground/80 mt-1">Items ${itemsTotal} + ${SHIPPING_PRICE} shipping</div>
+                  <div className="text-[13px] text-foreground/80 mt-1">{isPickup ? `Items $${itemsTotal} · free pickup` : `Items $${itemsTotal} + $${SHIPPING_PRICE} shipping`}</div>
                 </div>
                 <button
                   type="submit"
@@ -976,7 +1015,7 @@ export default function CustomCardOnline() {
             <div className="text-left border border-border bg-background p-4 space-y-2 text-base">
               <div className="flex justify-between gap-3"><span className="text-foreground/80">Name</span><strong>{submittedOrder?.customerName}</strong></div>
               <div className="flex justify-between gap-3"><span className="text-foreground/80">Invoice to</span><strong className="text-right break-all">{submittedOrder?.customerEmail}</strong></div>
-              <div className="flex justify-between gap-3"><span className="text-foreground/80">Ship to</span><strong className="text-right">{submittedOrder?.shipTo}</strong></div>
+              <div className="flex justify-between gap-3"><span className="text-foreground/80">{submittedOrder?.deliveryMethod === "pickup" ? "Pickup" : "Ship to"}</span><strong className="text-right">{submittedOrder?.shipTo}</strong></div>
               <div className="flex justify-between gap-3"><span className="text-foreground/80">Item</span><strong className="text-right">{submittedOrder?.cardSummary}</strong></div>
               {submittedOrder?.duplicateSummary ? (
                 <div className="flex justify-between gap-3"><span className="text-foreground/80">Duplicate</span><strong className="text-right">{submittedOrder.duplicateSummary}</strong></div>
@@ -985,13 +1024,13 @@ export default function CustomCardOnline() {
                 <div className="flex justify-between gap-3"><span className="text-foreground/80">Stickers</span><strong className="text-right">{submittedOrder.stickerSummary}</strong></div>
               ) : null}
               <div className="flex justify-between items-center gap-3 border-t border-border pt-3 text-xl">
-                <span>Total (incl. ${submittedOrder?.shipping} shipping)</span>
+                <span>{submittedOrder?.deliveryMethod === "pickup" ? "Total" : `Total (incl. $${submittedOrder?.shipping} shipping)`}</span>
                 <strong className="text-primary">${submittedOrder?.orderTotal}.00</strong>
               </div>
             </div>
 
             <p className="text-[13px] text-foreground/80 max-w-sm mx-auto leading-relaxed" style={{ fontFamily: "'Space Mono', monospace" }}>
-              Order of ${submittedOrder?.orderTotal}.00 received. We will email a secure invoice from Sixfold Holdings (the company behind In The Fold TCG) to the address above. Once it is paid, your custom creation goes straight into production and we pack it up to ship. Questions? Reply to the invoice or message us with your order number.
+              Order of ${submittedOrder?.orderTotal}.00 received. We will email a secure invoice from Sixfold Holdings (the company behind In The Fold TCG) to the address above. {submittedOrder?.deliveryMethod === "pickup" ? `Once it is paid, your custom creation goes into production and we will have it ready for you at ${PICKUP_SHOW}.` : "Once it is paid, your custom creation goes straight into production and we pack it up to ship."} Questions? Reply to the invoice or message us with your order number.
             </p>
             <button
               onClick={() => {
