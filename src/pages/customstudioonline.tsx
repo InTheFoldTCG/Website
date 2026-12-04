@@ -92,7 +92,7 @@ function SlabIcon() {
 }
 
 // Where a customer's half-finished order is kept on their own phone (so opening the camera can't wipe it)
-const SAVE_KEY = "itf-custom-studio-online-v1";
+const SAVE_KEY = "itf-custom-studio-online-v2";
 
 // "Slab + Holo (Stars) + Magnetic Holder": used on the sheet and in the live preview
 const describeFinish = (slab: boolean, holo: boolean, holder: boolean, pattern = "", grade = "") =>
