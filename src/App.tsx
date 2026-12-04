@@ -13,7 +13,6 @@ import {
 import { Links } from './pages/Linktree.tsx'; // or whatever path you used
 import { ImageWithFallback } from "./components/figma/ImageWithFallback";
 import logo from "@/imports/Logo — seamless export.svg";
-import CustomCard from "./pages/customcard";
 import CustomStudioOnline from "./pages/customstudioonline";
 import { PrivacyPolicy } from "./privacypolicy";
 const GAMES = [
@@ -101,20 +100,20 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
-if (window.location.pathname === "/customcard") {
-    return <CustomCard />;
+  const path = window.location.pathname.replace(/\/+$/, "") || "/"; // ignores a trailing slash
+if (path === "/customcard") {
+    // old link / QR code: send people to the current form
+    window.location.replace("/customstudio");
+    return null;
   }
-  if (window.location.pathname === "/customstudio") {
+  if (path === "/customstudio") {
     return <CustomStudioOnline />;
   }
 
-  if (window.location.pathname === "/privacy") {
+  if (path === "/privacy") {
     return <PrivacyPolicy />;
   }
-  if (window.location.pathname === "/customcard") {
-    return <CustomCard />;
-  }
-  if (window.location.pathname === "/links") {
+  if (path === "/links") {
     return <Links />;
   }
   function handleSubscribe(e: React.FormEvent) {
