@@ -122,7 +122,7 @@ export default function CustomCardOnline() {
   const [dupGrade, setDupGrade] = useState("10");
   const [shipError, setShipError] = useState("");
   const [deliveryMethod, setDeliveryMethod] = useState<"ship" | "pickup">("pickup");
-  const [cardType, setCardType] = useState<"basic" | "fullart">("basic");
+  const [cardType, setCardType] = useState<"basic" | "fullart">("fullart");
   const [pokemonType, setPokemonType] = useState("Fire");
   const [cardName, setCardName] = useState("");
   const [attackName, setAttackName] = useState("");
