@@ -315,7 +315,7 @@ export default function CustomCardOnline() {
           customerName: customerName,
           customerPhone: customerPhone,
           channel: "online",
-          customerEmail: customerEmail,
+          customerEmail: isPickup ? "" : customerEmail,
           deliveryMethod: isPickup ? "pickup" : "ship",
           shipStreet: isPickup ? "" : street,
           shipApt: isPickup ? "" : apt,
@@ -465,13 +465,6 @@ export default function CustomCardOnline() {
                   style={{ fontFamily: "'Space Mono', monospace" }}
                 />
               </div>
-              <div className="md:col-span-2">
-                <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
-                  Email <span className="text-red-500">*</span>
-                </label>
-                <input type="email" required autoComplete="email" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} placeholder="you@example.com" className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50" style={{ fontFamily: "'Space Mono', monospace" }} />
-                <p className="text-[13px] text-foreground/70 mt-2">Your invoice from In The Fold TCG will be sent here.</p>
-              </div>
             </div>
 
             {/* === SHIPPING ADDRESS === */}
@@ -505,6 +498,13 @@ export default function CustomCardOnline() {
                 </p>
               ) : (
               <div className="grid grid-cols-6 gap-4">
+              <div className="col-span-6">
+                <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                  Email <span className="text-red-500">*</span>
+                </label>
+                <input type="email" required autoComplete="email" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} placeholder="you@example.com" className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50" style={{ fontFamily: "'Space Mono', monospace" }} />
+                <p className="text-[13px] text-foreground/70 mt-2">Your invoice from In The Fold TCG will be sent here.</p>
+              </div>
                 <div className="col-span-6 text-[13px] text-foreground/80 -mb-1">
                   We ship within the <strong>continental US only</strong> (48 states + DC).
                 </div>
@@ -1058,12 +1058,18 @@ export default function CustomCardOnline() {
             </div>
 
             <p className="text-lg font-bold leading-snug">
-              Your invoice is on its way! Keep an eye on your inbox (and your spam folder).
+              {submittedOrder?.deliveryMethod === "pickup"
+                ? "Your order is in! We will be in touch about payment."
+                : "Your invoice is on its way! Keep an eye on your inbox (and your spam folder)."}
             </p>
 
             <div className="text-left border border-border bg-background p-4 space-y-2 text-base">
               <div className="flex justify-between gap-3"><span className="text-foreground/80">Name</span><strong>{submittedOrder?.customerName}</strong></div>
-              <div className="flex justify-between gap-3"><span className="text-foreground/80">Invoice to</span><strong className="text-right break-all">{submittedOrder?.customerEmail}</strong></div>
+              {submittedOrder?.deliveryMethod !== "pickup" ? (
+                <div className="flex justify-between gap-3"><span className="text-foreground/80">Invoice to</span><strong className="text-right break-all">{submittedOrder?.customerEmail}</strong></div>
+              ) : (
+                <div className="flex justify-between gap-3"><span className="text-foreground/80">Phone</span><strong className="text-right">{submittedOrder?.customerPhone}</strong></div>
+              )}
               <div className="flex justify-between gap-3"><span className="text-foreground/80">{submittedOrder?.deliveryMethod === "pickup" ? "Pickup" : "Ship to"}</span><strong className="text-right">{submittedOrder?.shipTo}</strong></div>
               <div className="flex justify-between gap-3"><span className="text-foreground/80">Item</span><strong className="text-right">{submittedOrder?.cardSummary}</strong></div>
               {submittedOrder?.duplicateSummary ? (
@@ -1079,7 +1085,10 @@ export default function CustomCardOnline() {
             </div>
 
             <p className="text-[13px] text-foreground/80 max-w-sm mx-auto leading-relaxed" style={{ fontFamily: "'Space Mono', monospace" }}>
-              Order of ${submittedOrder?.orderTotal}.00 received. We will email a secure invoice from Sixfold Holdings (the company behind In The Fold TCG) to the address above. {submittedOrder?.deliveryMethod === "pickup" ? `Once it is paid, your custom creation goes into production and we will have it ready for you at ${PICKUP_SHOW}.` : "Once it is paid, your custom creation goes straight into production and we pack it up to ship."} Questions? Reply to the invoice or message us with your order number.
+              Order of ${submittedOrder?.orderTotal}.00 received.{" "}
+              {submittedOrder?.deliveryMethod === "pickup"
+                ? `We will reach out at the phone number above to take payment. Once it is paid, your custom creation goes into production and we will have it ready for you at ${PICKUP_SHOW}. Questions? Message us with your order number.`
+                : "We will email a secure invoice from Sixfold Holdings (the company behind In The Fold TCG) to the address above. Once it is paid, your custom creation goes straight into production and we pack it up to ship. Questions? Reply to the invoice or message us with your order number."}
             </p>
             <button
               onClick={() => {
