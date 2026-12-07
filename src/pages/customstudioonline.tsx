@@ -19,6 +19,12 @@ const BUNDLE_SAVINGS = CARD_PRICE + STICKER_SHEET_PRICE - BUNDLE_PRICE;
 // ONLINE ORDERS: flat shipping added to every order (change the number to change it everywhere)
 const SHIPPING_PRICE = 5;
 
+// CHRISTMAS CUTOFF: order by this date to get it by Christmas (ground shipping).
+// The line on the Ship it tile hides itself once the cutoff passes (end of the day, Arizona time).
+const CHRISTMAS_CUTOFF_LABEL = "Friday, Dec 18";
+const CHRISTMAS_CUTOFF_ENDS = new Date("2026-12-19T00:00:00-07:00");
+const showChristmasCutoff = () => Date.now() < CHRISTMAS_CUTOFF_ENDS.getTime();
+
 // SHIPPING: continental US only (these can't be shipped to)
 const NO_SHIP_STATES = ["AK", "HI", "PR", "GU", "VI", "AS", "MP", "AA", "AE", "AP"];
 
@@ -480,6 +486,9 @@ export default function CustomCardOnline() {
                 >
                   <div className="text-base font-bold uppercase" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Ship it</div>
                   <div className="text-[13px] text-foreground/80 mt-1">{`$${SHIPPING_PRICE} flat · continental US only`}</div>
+                  {showChristmasCutoff() && (
+                    <div className="text-[13px] text-foreground/80 mt-1 leading-snug">{`Christmas cutoff: order by ${CHRISTMAS_CUTOFF_LABEL} to have it under the tree (ground shipping)`}</div>
+                  )}
                 </button>
                 <button
                   type="button"
