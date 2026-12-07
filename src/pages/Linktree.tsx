@@ -1,5 +1,5 @@
 import React from 'react';
-import { ExternalLink, Instagram, Globe, Sparkles } from 'lucide-react';
+import { ExternalLink, Instagram, Globe, Wand2 } from 'lucide-react';
 import { ImageWithFallback } from '../components/figma/ImageWithFallback';
 import logo from "@/imports/websitelogo.svg";
 
@@ -13,17 +13,17 @@ export function Links() {
       primary: true,
     },
     {
+      title: 'Custom Studio Orders',
+      subtitle: 'Custom Cards, Custom Slabs, & More',
+      url: 'https://www.inthefoldtcg.com/customstudio',
+      icon: Wand2,
+      primary: false,
+    },
+    {
       title: 'Website',
       subtitle: 'Browse inventory & show schedules',
       url: 'https://inthefoldtcg.com',
       icon: Globe,
-      primary: false,
-    },
-    {
-      title: 'Custom Cards',
-      subtitle: 'DM us or click here to email and get started!',
-      url: 'mailto:info@inthefoldtcg.com',
-      icon: Sparkles,
       primary: false,
     },
   ];
