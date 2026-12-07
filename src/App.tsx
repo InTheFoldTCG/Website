@@ -44,14 +44,6 @@ const GAMES = [
 
 const SHOWS = [
   {
-    name: "West Valley TCG EXPO 7",
-    date: "Saturday Dec 5 & Sunday Dec 6",
-    location: "20570 West Roosevelt St, Buckeye, AZ 85326",
-    table: "Tables 8-9",
-    status: "confirmed",
-    href: "https://www.ontreasure.com/events/west-valley-tcg-expo-7-12052026?booth=08&page=sv",
-  },
-  {
     name: "Cardfix Nocturnal Card Show Christmas Event",
     date: "Friday Dec 18",
     location: "1915 W Thunderbird Rd, Phoenix, AZ 85023",
