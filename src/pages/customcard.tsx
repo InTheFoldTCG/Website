@@ -18,8 +18,8 @@ const STICKER_ADDON_PRICE = BUNDLE_PRICE - CARD_PRICE; // what the first sticker
 const BUNDLE_SAVINGS = CARD_PRICE + STICKER_SHEET_PRICE - BUNDLE_PRICE;
 const HOLO_PATTERNS = ["Hearts", "Stars", "Rainbow", "Prism"]; // choices once Add Holo is checked
 
-// Every bundle, deal and special is credited to the expo
-const CREDIT = "thanks to WVTCG Expo";
+// Every bundle, deal and special is credited to the show
+const CREDIT = "thanks to Cardfix";
 
 // Sticker sheet promo (50% off). Set SHOW_STICKER_PROMO to false when it ends and the label and crossed-out price disappear everywhere.
 const SHOW_STICKER_PROMO = true;

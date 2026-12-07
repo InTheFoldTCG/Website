@@ -23,15 +23,15 @@ const SHIPPING_PRICE = 5;
 const NO_SHIP_STATES = ["AK", "HI", "PR", "GU", "VI", "AS", "MP", "AA", "AE", "AP"];
 
 // PICKUP: update these when the next show changes
-const PICKUP_SHOW = "West Valley TCG Expo";
-const PICKUP_DETAILS = "Dec 5-6 · Tables 8-9 · 20570 W Roosevelt St, Buckeye, AZ";
+const PICKUP_SHOW = "Cardfix";
+const PICKUP_DETAILS = "Friday, Dec 18 · Table 63 · 1915 W Thunderbird Rd, Phoenix, AZ 85023";
 
 const GRADES = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]; // grade choices for custom slabs
 
 const HOLO_PATTERNS = ["Hearts", "Stars", "Rainbow", "Prism"]; // choices once Add Holo is checked
 
-// Every bundle, deal and special is credited to the expo
-const CREDIT = "thanks to WVTCG Expo";
+// Every bundle, deal and special is credited to the show
+const CREDIT = "thanks to Cardfix";
 
 // Sticker sheet promo (50% off). Set SHOW_STICKER_PROMO to false when it ends and the label and crossed-out price disappear everywhere.
 const SHOW_STICKER_PROMO = true;
