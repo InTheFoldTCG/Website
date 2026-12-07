@@ -488,15 +488,10 @@ export default function CustomCardOnline() {
                 >
                   <div className="text-base font-bold uppercase" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Pick up at a show</div>
                   <div className="text-[13px] text-foreground/80 mt-1">{`Free · ${PICKUP_SHOW}`}</div>
+                  <div className="text-[13px] text-foreground/80 mt-1 leading-snug">{PICKUP_DETAILS}</div>
                 </button>
               </div>
-              {isPickup ? (
-                <p className="text-base leading-snug border border-border bg-background p-3">
-                  Pick up at <strong>{PICKUP_SHOW}</strong>
-                  <br />
-                  <span className="text-[13px] text-foreground/80">{PICKUP_DETAILS}</span>
-                </p>
-              ) : (
+              {isPickup ? null : (
               <div className="grid grid-cols-6 gap-4">
               <div className="col-span-6">
                 <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
