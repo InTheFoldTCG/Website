@@ -59,6 +59,14 @@ const SHOWS = [
     status: "confirmed",
     href: "https://www.ontreasure.com/events/the-cactus-tcg-show-01092027",
   },
+  {
+    name: "West Valley TCG Expo 9",
+    date: "Saturday Jan 16 & Sunday Jan 17",
+    location: "20570 West Roosevelt St, Buckeye, AZ 85326",
+    table: "Tables 8-9",
+    status: "confirmed",
+    href: "",
+  },
    {
     name: "The Arizona Hobby Expo 2",
     date: "Saturday Jan 23 & Sunday Jan 24",
