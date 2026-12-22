@@ -44,12 +44,12 @@ const GAMES = [
 
 const SHOWS = [
   {
-    name: "Cardfix Nocturnal Card Show Christmas Event",
-    date: "Friday Dec 18",
-    location: "1915 W Thunderbird Rd, Phoenix, AZ 85023",
-    table: "Table 63",
+    name: "Red Rock Collectors Sports & TCG Expo: Holiday After Party",
+    date: "Sunday Dec 27",
+    location: "Scottsdale Stadium, 7408 E Osborn Rd, Scottsdale, AZ 85251",
+    table: "Tables 88-110",
     status: "confirmed",
-    href: "https://www.ontreasure.com/events/cardfix-nocturnal-card-show-christmas-event-12182026",
+    href: "https://www.experiencescottsdale.com/event/red-rock-collectors-sports-%26-tcg-expo%3a-holiday-after-party/374862/",
   },
     {
     name: "The Cactus TCG Show",

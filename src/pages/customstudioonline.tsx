@@ -29,19 +29,19 @@ const showChristmasCutoff = () => Date.now() < CHRISTMAS_CUTOFF_ENDS.getTime();
 const NO_SHIP_STATES = ["AK", "HI", "PR", "GU", "VI", "AS", "MP", "AA", "AE", "AP"];
 
 // PICKUP: update these when the next show changes
-const PICKUP_SHOW = "Cardfix";
-const PICKUP_DETAILS = "Friday, Dec 18 · Table 63 · 1915 W Thunderbird Rd, Phoenix, AZ 85023";
+const PICKUP_SHOW = "Red Rock Collectors Expo";
+const PICKUP_DETAILS = "Sunday, Dec 27 · Tables 88-110 · Scottsdale Stadium, 7408 E Osborn Rd, Scottsdale, AZ 85251";
 
 const GRADES = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]; // grade choices for custom slabs
 
 const HOLO_PATTERNS = ["Hearts", "Stars", "Rainbow", "Prism"]; // choices once Add Holo is checked
 
-// Every bundle, deal and special is credited to the show
-const CREDIT = "thanks to Cardfix";
+// Every bundle, deal and special is labeled with this
+const CREDIT = "Christmas Special";
 
 // Sticker sheet promo (50% off). Set SHOW_STICKER_PROMO to false when it ends and the label and crossed-out price disappear everywhere.
 const SHOW_STICKER_PROMO = true;
-const STICKER_PROMO_TEXT = `50% off ${CREDIT}`;
+const STICKER_PROMO_TEXT = `50% off · ${CREDIT}`;
 
 // Crossed-out regular price shown before the sale price on sticker sheets. Hidden when the promo is off.
 const REGULAR_STICKER_PRICE = 10;
