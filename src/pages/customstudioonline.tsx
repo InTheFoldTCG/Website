@@ -10,8 +10,8 @@ const SLAB_PRICE = 25; // custom slab (holo is still +$2, so $27 with holo)
 const ADDON_PRICE = 2; // holo layer / magnetic holder, each
 const CARD_DUPLICATE_PRICE = 8; // extra copy of a card
 const SLAB_DUPLICATE_PRICE = 12; // extra copy of a slab: buy one, get one half off (holo is still +$2)
-const STICKER_SHEET_PRICE = 5; // sticker sheet ordered by itself (50% off price)
-const EXTRA_STICKER_SHEET_PRICE = 5; // each additional sticker sheet
+const STICKER_SHEET_PRICE = 10; // sticker sheet ordered by itself
+const EXTRA_STICKER_SHEET_PRICE = 10; // each additional sticker sheet
 const MAX_STICKER_SHEETS = 100; // most sticker sheets one order can have
 const BUNDLE_PRICE = 15; // card + sticker sheet together
 const STICKER_ADDON_PRICE = BUNDLE_PRICE - CARD_PRICE; // what the first sticker sheet adds to a card order (bundle)
@@ -265,7 +265,7 @@ export default function CustomCardOnline() {
     setBundle(true);
   };
 
-  // Additional sheets from the dropdown are $5 each on both order types
+  // Additional sheets from the dropdown cost EXTRA_STICKER_SHEET_PRICE each on both order types
   const stickerCost = (n: number) => Math.max(0, n) * EXTRA_STICKER_SHEET_PRICE;
 
   // LIVE PRICING CALCULATION
@@ -276,7 +276,7 @@ export default function CustomCardOnline() {
     let total = cardBase; // Primary base ($20 if slabbed)
     if (hasHolo) total += ADDON_PRICE;
     if (hasHolder && !isSlab) total += ADDON_PRICE;
-    if (bundle) total += STICKER_ADDON_PRICE + stickerCost(stickerQty); // bundle sheet, then $5 each for additional sheets
+    if (bundle) total += STICKER_ADDON_PRICE + stickerCost(stickerQty); // bundle sheet, then EXTRA_STICKER_SHEET_PRICE each for additional sheets
     if (hasDuplicate) {
       total += duplicateBase; // Duplicate base ($10 if it's a slab)
       if (dupHolo) total += ADDON_PRICE;
