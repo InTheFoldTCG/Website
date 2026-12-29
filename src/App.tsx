@@ -43,6 +43,14 @@ const GAMES = [
 ];
 
 const SHOWS = [
+  {
+    name: "Scottsdale TCG Day Out",
+    date: "Saturday Jan 2 & Sunday Jan 3",
+    location: "DoubleTree Resort, 5401 N Scottsdale Rd, Scottsdale, AZ 85250",
+    table: "TBD",
+    status: "confirmed",
+    href: "https://cardsandmoretour.com/event/scottsdale-tcg-takeover-2027/",
+  },
     {
     name: "The Cactus TCG Show",
     date: "Saturday Jan 9 & Sunday Jan 10",

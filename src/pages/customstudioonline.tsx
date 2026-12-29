@@ -29,8 +29,8 @@ const showChristmasCutoff = () => Date.now() < CHRISTMAS_CUTOFF_ENDS.getTime();
 const NO_SHIP_STATES = ["AK", "HI", "PR", "GU", "VI", "AS", "MP", "AA", "AE", "AP"];
 
 // PICKUP: update these when the next show changes
-const PICKUP_SHOW = "The Cactus TCG Show";
-const PICKUP_DETAILS = "Sat & Sun, Jan 9-10 · Table 24 · 552 N 40th St, Phoenix, AZ 85008";
+const PICKUP_SHOW = "Scottsdale TCG Day Out";
+const PICKUP_DETAILS = "Sat & Sun, Jan 2-3 · DoubleTree Resort, 5401 N Scottsdale Rd, Scottsdale, AZ 85250";
 
 const GRADES = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]; // grade choices for custom slabs
 
