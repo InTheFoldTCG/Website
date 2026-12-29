@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Upload, Sparkles, CreditCard, CheckCircle2, Plus, Trash2 } from "lucide-react";
+import { PolicyLinks } from "./policies";
 
 // Where orders get sent (your Apps Script Web app URL). Make sure this matches your current deployment.
 const ENDPOINT = "https://script.google.com/macros/s/AKfycbxsp-sJhDma7lYZr9Umdr4rmPQv-CYcE7YMSlYPlttbgl-RK5AJQZC-byWTgk3Kkjs4VA/exec";
@@ -512,6 +513,7 @@ export default function CustomCardOnline() {
                 >
                   <div className="text-base font-bold uppercase" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Ship it</div>
                   <div className="text-[13px] text-foreground/80 mt-1">{`$${SHIPPING_PRICE} flat · continental US only`}</div>
+                  <div className="text-[13px] text-foreground/80 mt-1 leading-snug">Ships within 7 days of payment</div>
                   {showChristmasCutoff() && (
                     <div className="text-[13px] text-foreground/80 mt-1 leading-snug">{`Christmas order cutoff: ${CHRISTMAS_CUTOFF_LABEL} · ships ground`}</div>
                   )}
@@ -1051,6 +1053,19 @@ export default function CustomCardOnline() {
               <textarea rows={3} id="order-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Anything we should know? Gift note, special request, questions..." className="w-full px-4 py-3 bg-background border border-foreground/45 text-base text-foreground focus:outline-none focus:border-primary" style={{ fontFamily: "'Space Mono', monospace" }} />
             </div>
 
+            {/* === ORDER TERMS: shown before Place Order === */}
+            <p className="text-[13px] leading-relaxed text-foreground/90">
+              <strong>All custom orders are final sale: no refunds.</strong> By placing an order, you agree to our{" "}
+              <a href="/policies" target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4">
+                Order &amp; Refund Policy<span className="sr-only"> (opens in a new tab)</span>
+              </a>{" "}
+              and{" "}
+              <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4">
+                Privacy Policy<span className="sr-only"> (opens in a new tab)</span>
+              </a>
+              , and confirm you have permission to use your photo.
+            </p>
+
             {/* STICKY TOTAL & SUBMIT BAR: always visible at the bottom of the phone screen */}
             <div
               className="sticky bottom-0 z-30 -mx-4 sm:-mx-8 md:-mx-10 px-4 sm:px-8 md:px-10 pt-3 bg-card/95 backdrop-blur border-t border-border shadow-[0_-8px_20px_rgba(0,0,0,0.45)]"
@@ -1149,6 +1164,8 @@ export default function CustomCardOnline() {
           </div>
         )}
       </div>
+
+      <PolicyLinks newTab className="mt-8" />
 
       {/* Sending / couldn't-send screen */}
       {(isSubmitting || submitError) && (

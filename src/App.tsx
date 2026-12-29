@@ -14,7 +14,7 @@ import { Links } from './pages/Linktree.tsx'; // or whatever path you used
 import { ImageWithFallback } from "./components/figma/ImageWithFallback";
 import logo from "@/imports/Logo — seamless export.svg";
 import CustomStudioOnline from "./pages/customstudioonline";
-import { PrivacyPolicy } from "./privacypolicy";
+import { AccessibilityStatement, OrderPolicy, PolicyLinks, PrivacyPolicy } from "./pages/policies";
 const GAMES = [
   {
     name: "Pokémon TCG",
@@ -114,6 +114,12 @@ if (path === "/customcard") {
 
   if (path === "/privacy") {
     return <PrivacyPolicy />;
+  }
+  if (path === "/policies") {
+    return <OrderPolicy />;
+  }
+  if (path === "/accessibility") {
+    return <AccessibilityStatement />;
   }
   if (path === "/links") {
     return <Links />;
@@ -716,14 +722,8 @@ if (path === "/customcard") {
               In The Fold TCG by Sixfold Holdings
             </span>
           </div>
-          <div className="flex items-center gap-6">
-            <a
-              href="/privacy"
-              className="text-[10px] tracking-wider text-muted-foreground hover:text-foreground transition-colors"
-              style={{ fontFamily: "'Space Mono', monospace" }}
-            >
-              Privacy Policy
-            </a>
+          <div className="flex flex-col md:flex-row items-center gap-5 md:gap-6">
+            <PolicyLinks />
             <div
               className="text-[10px] text-muted-foreground tracking-wider"
               style={{ fontFamily: "'Space Mono', monospace" }}

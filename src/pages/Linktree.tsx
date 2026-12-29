@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { ExternalLink, Instagram, Globe, Wand2 } from 'lucide-react';
 import { ImageWithFallback } from '../components/figma/ImageWithFallback';
+import { PolicyLinks } from './policies';
 import logo from "@/imports/websitelogo.svg";
 
 export function Links() {
@@ -144,7 +145,8 @@ export function Links() {
         })}
       </div>
 
-      <p style={{ marginTop: 40, fontSize: 11, color: '#999' }}>
+      <PolicyLinks className="mt-10" />
+      <p style={{ marginTop: 16, fontSize: 11, color: '#999' }}>
         © {new Date().getFullYear()} Sixfold Holdings LLC. All rights reserved.
       </p>
     </main>
