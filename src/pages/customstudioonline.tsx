@@ -36,12 +36,12 @@ const GRADES = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]; // grade choices for custom slab
 
 const HOLO_PATTERNS = ["Hearts", "Stars", "Rainbow", "Prism"]; // choices once Add Holo is checked
 
-// Every bundle, deal and special is labeled with this
-const CREDIT = "Christmas Special";
+// Name of the current special, shown on bundles and deals (e.g. "Christmas Special"). Leave it empty when no special is running.
+const CREDIT = "";
 
 // Sticker sheet promo (50% off). Set SHOW_STICKER_PROMO to false when it ends and the label and crossed-out price disappear everywhere.
-const SHOW_STICKER_PROMO = true;
-const STICKER_PROMO_TEXT = `50% off · ${CREDIT}`;
+const SHOW_STICKER_PROMO = false;
+const STICKER_PROMO_TEXT = CREDIT ? `50% off · ${CREDIT}` : "50% off";
 
 // Crossed-out regular price shown before the sale price on sticker sheets. Hidden when the promo is off.
 const REGULAR_STICKER_PRICE = 10;
@@ -885,8 +885,8 @@ export default function CustomCardOnline() {
                     <SlabIcon />
                     <div>
                       <div className="font-bold uppercase text-[13px]" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Duplicate Slab</div>
-                      <div className="text-[13px] opacity-90 mt-0.5" style={{ fontFamily: "'Space Mono', monospace" }}>${SLAB_DUPLICATE_PRICE} · half off</div>
-                      <div className="text-[13px] text-primary mt-1" style={{ fontFamily: "'Space Mono', monospace" }}>{CREDIT}</div>
+                      <div className="text-[13px] opacity-90 mt-0.5" style={{ fontFamily: "'Space Mono', monospace" }}>${SLAB_DUPLICATE_PRICE}{CREDIT && " · half off"}</div>
+                      {CREDIT && <div className="text-[13px] text-primary mt-1" style={{ fontFamily: "'Space Mono', monospace" }}>{CREDIT}</div>}
                     </div>
                   </button>
                 </div>
@@ -985,7 +985,7 @@ export default function CustomCardOnline() {
                   <StickerSheetIcon />
                   <div className="flex-1">
                     <div className="text-[13px] tracking-[0.15em] uppercase text-primary mb-1" style={{ fontFamily: "'Space Mono', monospace" }}>
-                      Bundle Deal · {CREDIT}
+                      Bundle Deal{CREDIT && ` · ${CREDIT}`}
                     </div>
                     <div className="font-bold uppercase text-base" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Add a Sticker Sheet to Your {isSlab ? "Slab" : "Card"}</div>
                     <div className="text-[13px] opacity-90 mt-0.5" style={{ fontFamily: "'Space Mono', monospace" }}>
