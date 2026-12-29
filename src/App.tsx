@@ -43,14 +43,6 @@ const GAMES = [
 ];
 
 const SHOWS = [
-  {
-    name: "Red Rock Collectors Sports & TCG Expo: Holiday After Party",
-    date: "Sunday Dec 27",
-    location: "Scottsdale Stadium, 7408 E Osborn Rd, Scottsdale, AZ 85251",
-    table: "Tables 88-110",
-    status: "confirmed",
-    href: "https://www.experiencescottsdale.com/event/red-rock-collectors-sports-%26-tcg-expo%3a-holiday-after-party/374862/",
-  },
     {
     name: "The Cactus TCG Show",
     date: "Saturday Jan 9 & Sunday Jan 10",
