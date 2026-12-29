@@ -1,8 +1,12 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 
 export function PrivacyPolicy() {
+  useEffect(() => {
+    document.title = 'In The Fold TCG - Privacy Policy';
+  }, []);
+
   return (
-    <div className="max-w-4xl mx-auto px-6 py-16 text-zinc-300 font-['Space_Mono'] text-xs leading-relaxed">
+    <main className="max-w-4xl mx-auto px-6 py-16 text-zinc-300 font-['Space_Mono'] text-xs leading-relaxed">
       <h1 className="text-xl font-bold text-foreground mb-2">Privacy Policy</h1>
       <p className="text-muted-foreground mb-8">Effective Date: September 26, 2026</p>
 
@@ -55,6 +59,6 @@ export function PrivacyPolicy() {
           <p>We may update this privacy policy from time to time to reflect changes in our operational workflows or legal requirements. The updated version will be indicated by a revised effective date.</p>
         </section>
       </div>
-    </div>
+    </main>
   );
 }

@@ -47,13 +47,20 @@ const STICKER_PROMO_TEXT = `50% off · ${CREDIT}`;
 const REGULAR_STICKER_PRICE = 10;
 function WasPrice() {
   if (!SHOW_STICKER_PROMO) return null;
-  return <span className="text-red-500 line-through mr-1.5">${REGULAR_STICKER_PRICE}</span>;
+  return (
+    <>
+      <s className="text-red-400 mr-1.5">
+        <span className="sr-only">Regular price </span>${REGULAR_STICKER_PRICE}
+      </s>
+      <span className="sr-only">Sale price </span>
+    </>
+  );
 }
 
 // Icon: a single card
 function CardIcon() {
   return (
-    <svg className="w-8 h-8 shrink-0" viewBox="0 0 24 32" fill="none" stroke="currentColor" strokeWidth="1.5">
+    <svg className="w-8 h-8 shrink-0" viewBox="0 0 24 32" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
       <rect x="1" y="1" width="22" height="30" rx="3" />
       <rect x="3.5" y="3.5" width="17" height="4" rx="1" fill="currentColor" fillOpacity="0.15" />
       <rect x="3.5" y="9" width="17" height="12" rx="1" fill="currentColor" fillOpacity="0.08" />
@@ -66,7 +73,7 @@ function CardIcon() {
 // Icon: a sticker sheet with 9 stickers (3 rows of 3)
 function StickerSheetIcon() {
   return (
-    <svg className="w-8 h-8 shrink-0" viewBox="0 0 24 32" fill="none" stroke="currentColor" strokeWidth="1.5">
+    <svg className="w-8 h-8 shrink-0" viewBox="0 0 24 32" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
       <rect x="1" y="1" width="22" height="30" rx="3" />
       {[0, 1, 2].flatMap((row) =>
         [0, 1, 2].map((col) => (
@@ -89,7 +96,7 @@ function StickerSheetIcon() {
 // Icon: a card in a slab
 function SlabIcon() {
   return (
-    <svg className="w-8 h-8 shrink-0" viewBox="0 0 24 32" fill="none" stroke="currentColor" strokeWidth="1.5">
+    <svg className="w-8 h-8 shrink-0" viewBox="0 0 24 32" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
       <rect x="1" y="1" width="22" height="30" rx="2.5" />
       <rect x="3" y="3" width="18" height="5" rx="1" fill="currentColor" fillOpacity="0.2" />
       <rect x="5" y="11" width="14" height="18" rx="1.5" fill="currentColor" fillOpacity="0.1" />
@@ -159,6 +166,10 @@ export default function CustomCardOnline() {
   const [photoMissing, setPhotoMissing] = useState(false);
   const [restored, setRestored] = useState(false);
   const photoRef = useRef<HTMLDivElement>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const receivedRef = useRef<HTMLHeadingElement>(null);
+  const submitButtonRef = useRef<HTMLButtonElement>(null);
   const pendingOrderId = useRef(""); // same order number if they have to retry
 
   // Bring back a half-finished order (opening the camera can reload the page on some phones)
@@ -210,6 +221,15 @@ export default function CustomCardOnline() {
       );
     } catch {}
   }, [restored, submitted, orderType, cardType, customerName, customerPhone, customerEmail, street, apt, city, stateRegion, zip, notes, deliveryMethod, grade, dupGrade, pokemonType, cardName, attackName, hp, hasHolo, holoPattern, hasHolder, hasDuplicate, dupHolo, dupHoloPattern, dupHolder, dupIsSlab, bundle, stickerQty]);
+
+  // Move keyboard / screen reader focus to whichever screen just appeared
+  const overlayOpen = isSubmitting || !!submitError;
+  useEffect(() => {
+    if (overlayOpen) overlayRef.current?.focus();
+  }, [overlayOpen, submitError]);
+  useEffect(() => {
+    if (submitted) receivedRef.current?.focus();
+  }, [submitted]);
 
   const isSticker = orderType === "sticker";
   const isSlab = orderType === "slab";
@@ -406,21 +426,23 @@ export default function CustomCardOnline() {
     e.preventDefault();
     if (!isPickup && NO_SHIP_STATES.includes(stateRegion.trim().toUpperCase())) {
       setShipError("Sorry, we only ship within the continental US. Please use a different address, or choose pickup at our next show.");
+      document.getElementById("ship-state")?.focus();
       return;
     }
     setShipError("");
     if (!photo) {
       // The photo picker is hidden, so say so clearly instead of failing silently
       setPhotoMissing(true);
-      photoRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      photoInputRef.current?.focus({ preventScroll: true });
+      photoRef.current?.scrollIntoView({ block: "center" });
       return;
     }
     submitOrder();
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground py-4 sm:py-16 px-3 sm:px-6" style={{ fontFamily: "'Outfit', sans-serif" }}>
-      <div className="max-w-xl mx-auto bg-card border border-border p-4 sm:p-8 md:p-10 rounded-xl relative">
+    <main className="min-h-screen bg-background text-foreground py-4 sm:py-16 px-3 sm:px-6" style={{ fontFamily: "'Outfit', sans-serif" }}>
+      <div {...(overlayOpen ? { inert: "" } : {})} className="max-w-xl mx-auto bg-card border border-border p-4 sm:p-8 md:p-10 rounded-xl relative">
         {/* Accent glow (clipped on its own so the sticky bars can still stick) */}
         <div className="absolute inset-0 overflow-hidden rounded-xl pointer-events-none">
           <div className="absolute top-0 right-0 w-48 h-48 blur-[80px] opacity-10" style={{ background: "#b5ff00" }} />
@@ -444,30 +466,34 @@ export default function CustomCardOnline() {
             {/* === CUSTOMER INFORMATION === */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-6 border-b border-border">
               <div>
-                <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
-                  Customer Name <span className="text-red-500">*</span>
+                <label htmlFor="customer-name" className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                  Customer Name <span className="text-red-400">*</span>
                 </label>
                 <input
                   type="text"
                   required
+                  id="customer-name"
+                  autoComplete="name"
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder="e.g. Jane Doe"
-                  className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50"
+                  className="w-full px-4 py-3 bg-background border border-foreground/45 text-base text-foreground focus:outline-none focus:border-primary"
                   style={{ fontFamily: "'Space Mono', monospace" }}
                 />
               </div>
               <div>
-                <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
-                  Customer Phone <span className="text-red-500">*</span>
+                <label htmlFor="customer-phone" className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                  Customer Phone <span className="text-red-400">*</span>
                 </label>
                 <input
                   type="tel"
                   required
+                  id="customer-phone"
+                  autoComplete="tel"
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
                   placeholder="e.g. 555-123-4567"
-                  className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50"
+                  className="w-full px-4 py-3 bg-background border border-foreground/45 text-base text-foreground focus:outline-none focus:border-primary"
                   style={{ fontFamily: "'Space Mono', monospace" }}
                 />
               </div>
@@ -475,13 +501,13 @@ export default function CustomCardOnline() {
 
             {/* === SHIPPING ADDRESS === */}
             <div className="pb-6 border-b border-border space-y-4">
-              <div className="text-[13px] tracking-[0.15em] uppercase text-primary" style={{ fontFamily: "'Space Mono', monospace" }}>
+              <div id="delivery-label" className="text-[13px] tracking-[0.15em] uppercase text-primary" style={{ fontFamily: "'Space Mono', monospace" }}>
                 How do you want to get it?
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div role="group" aria-labelledby="delivery-label" className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
-                  onClick={() => setDeliveryMethod("ship")}
+                  onClick={() => setDeliveryMethod("ship")} aria-pressed={deliveryMethod === "ship"}
                   className={`text-left p-3 border-2 transition-colors ${deliveryMethod === "ship" ? "border-primary bg-primary/10" : "border-border"}`}
                 >
                   <div className="text-base font-bold uppercase" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Ship it</div>
@@ -492,7 +518,7 @@ export default function CustomCardOnline() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setDeliveryMethod("pickup")}
+                  onClick={() => setDeliveryMethod("pickup")} aria-pressed={deliveryMethod === "pickup"}
                   className={`text-left p-3 border-2 transition-colors ${deliveryMethod === "pickup" ? "border-primary bg-primary/10" : "border-border"}`}
                 >
                   <div className="text-base font-bold uppercase" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Pick up at a show</div>
@@ -503,37 +529,37 @@ export default function CustomCardOnline() {
               {isPickup ? null : (
               <div className="grid grid-cols-6 gap-4">
               <div className="col-span-6">
-                <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
-                  Email <span className="text-red-500">*</span>
+                <label htmlFor="customer-email" className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                  Email <span className="text-red-400">*</span>
                 </label>
-                <input type="email" required autoComplete="email" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} placeholder="you@example.com" className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50" style={{ fontFamily: "'Space Mono', monospace" }} />
+                <input type="email" required autoComplete="email" id="customer-email" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} placeholder="you@example.com" className="w-full px-4 py-3 bg-background border border-foreground/45 text-base text-foreground focus:outline-none focus:border-primary" style={{ fontFamily: "'Space Mono', monospace" }} />
                 <p className="text-[13px] text-foreground/70 mt-2">Your invoice from In The Fold TCG will be sent here.</p>
               </div>
                 <div className="col-span-6 text-[13px] text-foreground/80 -mb-1">
                   We ship within the <strong>continental US only</strong> (48 states + DC).
                 </div>
               <div className="col-span-6 sm:col-span-4">
-                <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>Street Address <span className="text-red-500">*</span></label>
-                <input type="text" required autoComplete="address-line1" value={street} onChange={(e) => setStreet(e.target.value)} placeholder="123 Main St" className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50" style={{ fontFamily: "'Space Mono', monospace" }} />
+                <label htmlFor="ship-street" className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>Street Address <span className="text-red-400">*</span></label>
+                <input type="text" required autoComplete="address-line1" id="ship-street" value={street} onChange={(e) => setStreet(e.target.value)} placeholder="123 Main St" className="w-full px-4 py-3 bg-background border border-foreground/45 text-base text-foreground focus:outline-none focus:border-primary" style={{ fontFamily: "'Space Mono', monospace" }} />
               </div>
               <div className="col-span-6 sm:col-span-2">
-                <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>Apt / Unit</label>
-                <input type="text" autoComplete="address-line2" value={apt} onChange={(e) => setApt(e.target.value)} placeholder="Optional" className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50" style={{ fontFamily: "'Space Mono', monospace" }} />
+                <label htmlFor="ship-apt" className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>Apt / Unit</label>
+                <input type="text" autoComplete="address-line2" id="ship-apt" value={apt} onChange={(e) => setApt(e.target.value)} placeholder="Optional" className="w-full px-4 py-3 bg-background border border-foreground/45 text-base text-foreground focus:outline-none focus:border-primary" style={{ fontFamily: "'Space Mono', monospace" }} />
               </div>
               <div className="col-span-6 sm:col-span-3">
-                <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>City <span className="text-red-500">*</span></label>
-                <input type="text" required autoComplete="address-level2" value={city} onChange={(e) => setCity(e.target.value)} className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50" style={{ fontFamily: "'Space Mono', monospace" }} />
+                <label htmlFor="ship-city" className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>City <span className="text-red-400">*</span></label>
+                <input type="text" required autoComplete="address-level2" id="ship-city" value={city} onChange={(e) => setCity(e.target.value)} className="w-full px-4 py-3 bg-background border border-foreground/45 text-base text-foreground focus:outline-none focus:border-primary" style={{ fontFamily: "'Space Mono', monospace" }} />
               </div>
               <div className="col-span-3 sm:col-span-1">
-                <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>State <span className="text-red-500">*</span></label>
-                <input type="text" required maxLength={2} autoComplete="address-level1" value={stateRegion} onChange={(e) => setStateRegion(e.target.value.toUpperCase())} placeholder="AZ" className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50" style={{ fontFamily: "'Space Mono', monospace" }} />
+                <label htmlFor="ship-state" className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>State <span className="text-red-400">*</span></label>
+                <input type="text" required maxLength={2} autoComplete="address-level1" id="ship-state" aria-invalid={!!shipError} aria-describedby={shipError ? "ship-error" : undefined} value={stateRegion} onChange={(e) => setStateRegion(e.target.value.toUpperCase())} placeholder="AZ" className="w-full px-4 py-3 bg-background border border-foreground/45 text-base text-foreground focus:outline-none focus:border-primary" style={{ fontFamily: "'Space Mono', monospace" }} />
               </div>
               <div className="col-span-3 sm:col-span-2">
-                <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>ZIP <span className="text-red-500">*</span></label>
-                <input type="text" required inputMode="numeric" autoComplete="postal-code" value={zip} onChange={(e) => setZip(e.target.value)} placeholder="85001" className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50" style={{ fontFamily: "'Space Mono', monospace" }} />
+                <label htmlFor="ship-zip" className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>ZIP <span className="text-red-400">*</span></label>
+                <input type="text" required inputMode="numeric" autoComplete="postal-code" id="ship-zip" value={zip} onChange={(e) => setZip(e.target.value)} placeholder="85001" className="w-full px-4 py-3 bg-background border border-foreground/45 text-base text-foreground focus:outline-none focus:border-primary" style={{ fontFamily: "'Space Mono', monospace" }} />
               </div>
               {shipError && (
-                <div className="col-span-6 text-base text-red-400 font-bold leading-snug">{shipError}</div>
+                <div id="ship-error" role="alert" className="col-span-6 text-base text-red-400 font-bold leading-snug">{shipError}</div>
               )}
               </div>
               )}
@@ -541,10 +567,10 @@ export default function CustomCardOnline() {
 
             {/* === ORDER TYPE: three tiles across === */}
             <div className="pb-6 border-b border-border">
-              <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+              <div id="order-type-label" className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
                 What are you ordering?
-              </label>
-              <div className="grid grid-cols-3 gap-2 sm:gap-4">
+              </div>
+              <div role="group" aria-labelledby="order-type-label" className="grid grid-cols-3 gap-2 sm:gap-4">
                 {([
                   { type: "slab", title: "Custom Slab", icon: <SlabIcon />, price: <>${SLAB_PRICE}</>, desc: "Your custom card in a slab" },
                   { type: "card", title: "Custom Card", icon: <CardIcon />, price: <>${CARD_PRICE}</>, desc: "Your photo on a Pokémon card" },
@@ -590,14 +616,14 @@ export default function CustomCardOnline() {
 
               {/* Card Style */}
               <div>
-                <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
-                  Card Style <span className="text-red-500">*</span>
-                </label>
-                <div className="grid grid-cols-2 gap-4">
+                <div id="card-style-label" className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                  Card Style <span className="text-red-400">*</span>
+                </div>
+                <div role="group" aria-labelledby="card-style-label" className="grid grid-cols-2 gap-4">
                   {/* 1/2 Art Button */}
                   <button
                     type="button"
-                    onClick={() => setCardType("basic")}
+                    onClick={() => setCardType("basic")} aria-pressed={cardType === "basic"}
                     className={`p-4 border text-left transition-all flex items-center gap-3.5 ${cardType === "basic" ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-foreground/80 hover:border-primary/40"}`}
                   >
                     <CardIcon />
@@ -612,10 +638,10 @@ export default function CustomCardOnline() {
                   {/* Full Art Button */}
                   <button
                     type="button"
-                    onClick={() => setCardType("fullart")}
+                    onClick={() => setCardType("fullart")} aria-pressed={cardType === "fullart"}
                     className={`p-4 border text-left transition-all flex items-center gap-3.5 ${cardType === "fullart" ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-foreground/80 hover:border-primary/40"}`}
                   >
-                    <svg className="w-8 h-8 shrink-0" viewBox="0 0 24 32" fill="none" stroke="currentColor" strokeWidth="1.5">
+                    <svg className="w-8 h-8 shrink-0" viewBox="0 0 24 32" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
                       <rect x="1" y="1" width="22" height="30" rx="3" />
                       <rect x="2.5" y="2.5" width="19" height="27" rx="2" fill="currentColor" fillOpacity="0.15" />
                       <circle cx="12" cy="12" r="4" fill="currentColor" fillOpacity="0.3" />
@@ -632,13 +658,13 @@ export default function CustomCardOnline() {
 
               {/* Pokémon Type (both card styles) */}
               <div>
-                <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
-                  Pokémon Type <span className="text-red-500">*</span>
+                <label htmlFor="pokemon-type" className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                  Pokémon Type <span className="text-red-400">*</span>
                 </label>
                 <select
-                  value={pokemonType}
+                  id="pokemon-type" value={pokemonType}
                   onChange={(e) => setPokemonType(e.target.value)}
-                  className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50"
+                  className="w-full px-4 py-3 bg-background border border-foreground/45 text-base text-foreground focus:outline-none focus:border-primary"
                   style={{ fontFamily: "'Space Mono', monospace" }}
                 >
                   <option value="Fire">Fire Type</option>
@@ -653,10 +679,10 @@ export default function CustomCardOnline() {
 
               {isSlab && (
                 <div>
-                  <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
-                    Slab Grade <span className="text-red-500">*</span>
+                  <label htmlFor="slab-grade" className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                    Slab Grade <span className="text-red-400">*</span>
                   </label>
-                  <select value={grade} onChange={(e) => setGrade(e.target.value)} required className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50" style={{ fontFamily: "'Space Mono', monospace" }}>
+                  <select id="slab-grade" value={grade} onChange={(e) => setGrade(e.target.value)} required className="w-full px-4 py-3 bg-background border border-foreground/45 text-base text-foreground focus:outline-none focus:border-primary" style={{ fontFamily: "'Space Mono', monospace" }}>
                     {GRADES.map((g) => (
                       <option key={g} value={g}>Grade {g}</option>
                     ))}
@@ -667,22 +693,22 @@ export default function CustomCardOnline() {
               {/* Name & Attack */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
-                    Name at Top of Card <span className="text-red-500">*</span>
+                  <label htmlFor="card-name" className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                    Name at Top of Card <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="text"
                     required
-                    value={cardName}
+                    id="card-name" value={cardName}
                     onChange={(e) => setCardName(e.target.value)}
                     placeholder="e.g. Trainer Mike"
-                    className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50"
+                    className="w-full px-4 py-3 bg-background border border-foreground/45 text-base text-foreground focus:outline-none focus:border-primary"
                     style={{ fontFamily: "'Space Mono', monospace" }}
                   />
                 </div>
                 <div>
-                  <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
-                    HP (up to 4 digits) <span className="text-red-500">*</span>
+                  <label htmlFor="card-hp" className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                    HP (up to 4 digits) <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="text"
@@ -690,24 +716,24 @@ export default function CustomCardOnline() {
                     pattern="[0-9]{1,4}"
                     maxLength={4}
                     required
-                    value={hp}
+                    id="card-hp" value={hp}
                     onChange={(e) => setHp(e.target.value.replace(/\D/g, "").slice(0, 4))}
                     placeholder="e.g. 120"
-                    className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50"
+                    className="w-full px-4 py-3 bg-background border border-foreground/45 text-base text-foreground focus:outline-none focus:border-primary"
                     style={{ fontFamily: "'Space Mono', monospace" }}
                   />
                 </div>
                 <div className="md:col-span-2">
-                  <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
-                    Attack / Ability & Text <span className="text-red-500">*</span>
+                  <label htmlFor="card-attack" className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                    Attack / Ability & Text <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="text"
                     required
-                    value={attackName}
+                    id="card-attack" value={attackName}
                     onChange={(e) => setAttackName(e.target.value)}
                     placeholder="e.g. Strike - 100"
-                    className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50"
+                    className="w-full px-4 py-3 bg-background border border-foreground/45 text-base text-foreground focus:outline-none focus:border-primary"
                     style={{ fontFamily: "'Space Mono', monospace" }}
                   />
                 </div>
@@ -715,16 +741,20 @@ export default function CustomCardOnline() {
 
               {/* Photo Upload */}
               <div ref={photoRef}>
-                <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
-                  Subject Photo <span className="text-red-500">*</span>
+                <label htmlFor="subject-photo" className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                  Subject Photo <span className="text-red-400">*</span>
                 </label>
-                <label className={`border border-dashed p-4 flex items-center justify-center cursor-pointer bg-background transition-colors ${photoMissing ? "border-red-500 border-2" : "border-border hover:border-primary/50"}`}>
-                  <Upload size={20} className="text-primary mr-2" />
+                <label className={`relative has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary border border-dashed p-4 flex items-center justify-center cursor-pointer bg-background transition-colors ${photoMissing ? "border-red-500 border-2" : "border-foreground/45 hover:border-primary/50"}`}>
+                  <Upload aria-hidden="true" size={20} className="text-primary mr-2" />
                   <span className="text-base text-foreground font-medium" style={{ fontFamily: "'Space Mono', monospace" }}>
                     {photo ? photo.name : "Tap to add a photo *"}
                   </span>
                   <input
+                    id="subject-photo"
+                    ref={photoInputRef}
                     type="file"
+                    aria-invalid={photoMissing}
+                    aria-describedby={photoMissing ? "photo-error" : undefined}
                     accept="image/*"
                     onChange={(e) => {
                       if (e.target.files && e.target.files[0]) {
@@ -732,11 +762,11 @@ export default function CustomCardOnline() {
                         setPhotoMissing(false);
                       }
                     }}
-                    className="hidden"
+                    className="sr-only"
                   />
                 </label>
                 {photoMissing && (
-                  <p className="mt-2 text-base font-bold text-red-400" role="alert">
+                  <p id="photo-error" className="mt-2 text-base font-bold text-red-400" role="alert">
                     Please add a photo so we can make your item.
                   </p>
                 )}
@@ -778,14 +808,14 @@ export default function CustomCardOnline() {
               {/* Holo pattern: appears once Add Holo is checked */}
               {!isSticker && hasHolo && (
                 <div>
-                  <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
-                    Holo Pattern <span className="text-red-500">*</span>
+                  <label htmlFor="holo-pattern" className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                    Holo Pattern <span className="text-red-400">*</span>
                   </label>
                   <select
-                    value={holoPattern}
+                    id="holo-pattern" value={holoPattern}
                     onChange={(e) => setHoloPattern(e.target.value)}
                     required
-                    className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50"
+                    className="w-full px-4 py-3 bg-background border border-foreground/45 text-base text-foreground focus:outline-none focus:border-primary"
                     style={{ fontFamily: "'Space Mono', monospace" }}
                   >
                     <option value="" disabled>Choose a holo pattern</option>
@@ -808,7 +838,7 @@ export default function CustomCardOnline() {
                 className="w-full py-3 border border-dashed border-border text-[13px] uppercase tracking-widest text-foreground/80 hover:text-primary hover:border-primary/50 transition-colors flex items-center justify-center gap-2"
                 style={{ fontFamily: "'Space Mono', monospace" }}
               >
-                <Plus size={16} />{" "}
+                <Plus aria-hidden="true" size={16} />{" "}
                 {isSlab
                   ? `Add A Duplicate (Card $${CARD_DUPLICATE_PRICE} · Slab $${SLAB_DUPLICATE_PRICE})`
                   : `Add A Duplicate Card ($${CARD_DUPLICATE_PRICE})`}
@@ -822,7 +852,7 @@ export default function CustomCardOnline() {
                   <button
                     type="button"
                     onClick={() => setHasDuplicate(false)}
-                    className="text-[13px] text-red-500 hover:underline"
+                    className="text-[13px] text-red-400 hover:underline"
                     style={{ fontFamily: "'Space Mono', monospace" }}
                   >
                     [Remove Duplicate]
@@ -830,7 +860,7 @@ export default function CustomCardOnline() {
                 </div>
 
                 {isSlab && (
-                <div className="grid grid-cols-2 gap-4 mb-4">
+                <div role="group" aria-label="Duplicate type" className="grid grid-cols-2 gap-4 mb-4">
                   <button
                     type="button"
                     onClick={() => setDupIsSlab(false)}
@@ -864,10 +894,10 @@ export default function CustomCardOnline() {
 
                 {dupSlab && (
                 <div className="mb-4">
-                  <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
-                    Duplicate Slab Grade <span className="text-red-500">*</span>
+                  <label htmlFor="dup-slab-grade" className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                    Duplicate Slab Grade <span className="text-red-400">*</span>
                   </label>
-                  <select value={dupGrade} onChange={(e) => setDupGrade(e.target.value)} required className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50" style={{ fontFamily: "'Space Mono', monospace" }}>
+                  <select id="dup-slab-grade" value={dupGrade} onChange={(e) => setDupGrade(e.target.value)} required className="w-full px-4 py-3 bg-background border border-foreground/45 text-base text-foreground focus:outline-none focus:border-primary" style={{ fontFamily: "'Space Mono', monospace" }}>
                     {GRADES.map((g) => (
                       <option key={g} value={g}>Grade {g}</option>
                     ))}
@@ -906,14 +936,14 @@ export default function CustomCardOnline() {
                 </div>
                 {dupHolo && (
                   <div className="mt-4">
-                    <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
-                      Duplicate Holo Pattern <span className="text-red-500">*</span>
+                    <label htmlFor="dup-holo-pattern" className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                      Duplicate Holo Pattern <span className="text-red-400">*</span>
                     </label>
                     <select
-                      value={dupHoloPattern}
+                      id="dup-holo-pattern" value={dupHoloPattern}
                       onChange={(e) => setDupHoloPattern(e.target.value)}
                       required
-                      className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50"
+                      className="w-full px-4 py-3 bg-background border border-foreground/45 text-base text-foreground focus:outline-none focus:border-primary"
                       style={{ fontFamily: "'Space Mono', monospace" }}
                     >
                       <option value="" disabled>Choose a holo pattern</option>
@@ -998,7 +1028,7 @@ export default function CustomCardOnline() {
                     id="sticker-qty"
                     value={stickerQty}
                     onChange={(e) => setStickerQty(Number(e.target.value))}
-                    className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50"
+                    className="w-full px-4 py-3 bg-background border border-foreground/45 text-base text-foreground focus:outline-none focus:border-primary"
                     style={{ fontFamily: "'Space Mono', monospace" }}
                   >
                     {Array.from({ length: MAX_STICKER_SHEETS + 1 }, (_, n) => n).map((n) => (
@@ -1017,8 +1047,8 @@ export default function CustomCardOnline() {
 
             {/* === NOTES === */}
             <div>
-              <label className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>Notes (optional)</label>
-              <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Anything we should know? Gift note, special request, questions..." className="w-full px-4 py-3 bg-background border border-border text-base text-foreground focus:outline-none focus:border-primary/50" style={{ fontFamily: "'Space Mono', monospace" }} />
+              <label htmlFor="order-notes" className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>Notes (optional)</label>
+              <textarea rows={3} id="order-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Anything we should know? Gift note, special request, questions..." className="w-full px-4 py-3 bg-background border border-foreground/45 text-base text-foreground focus:outline-none focus:border-primary" style={{ fontFamily: "'Space Mono', monospace" }} />
             </div>
 
             {/* STICKY TOTAL & SUBMIT BAR: always visible at the bottom of the phone screen */}
@@ -1027,7 +1057,7 @@ export default function CustomCardOnline() {
               style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
             >
               <div className="flex items-center justify-between gap-3">
-                <div>
+                <div role="status" aria-atomic="true">
                   <div className="text-[13px] uppercase text-foreground/80 tracking-widest" style={{ fontFamily: "'Space Mono', monospace" }}>
                     Total
                   </div>
@@ -1037,20 +1067,21 @@ export default function CustomCardOnline() {
                   <div className="text-[13px] text-foreground/80 mt-1">{isPickup ? `Items $${itemsTotal} · free pickup` : `Items $${itemsTotal} + $${SHIPPING_PRICE} shipping`}</div>
                 </div>
                 <button
+                  ref={submitButtonRef}
                   type="submit"
                   disabled={isSubmitting}
                   className="flex-1 sm:flex-none px-6 py-4 bg-primary text-primary-foreground text-base tracking-widest uppercase font-bold hover:opacity-90 transition-opacity flex items-center justify-center gap-2 cursor-pointer"
                   style={{ fontFamily: "'Space Mono', monospace" }}
                 >
-                  <CreditCard size={18} /> Place Order
+                  <CreditCard aria-hidden="true" size={18} /> Place Order
                 </button>
               </div>
             </div>
           </form>
         ) : (
           <div className="text-center py-2 space-y-5">
-            <CheckCircle2 size={56} className="text-primary mx-auto" />
-            <h2 className="text-3xl font-bold uppercase" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>
+            <CheckCircle2 aria-hidden="true" size={56} className="text-primary mx-auto" />
+            <h2 ref={receivedRef} tabIndex={-1} className="text-3xl font-bold uppercase focus:outline-none" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>
               Order Received!
             </h2>
 
@@ -1121,18 +1152,25 @@ export default function CustomCardOnline() {
 
       {/* Sending / couldn't-send screen */}
       {(isSubmitting || submitError) && (
-        <div className="fixed inset-0 z-50 bg-background/95 flex items-center justify-center px-6">
+        <div
+          ref={overlayRef}
+          tabIndex={-1}
+          role={submitError ? "alertdialog" : "dialog"}
+          aria-modal="true"
+          aria-labelledby="send-title"
+          aria-describedby="send-text"
+          className="fixed inset-0 z-50 bg-background/95 focus:outline-none flex items-center justify-center px-6">
           <div className="max-w-sm w-full text-center space-y-5">
             {isSubmitting ? (
               <>
                 <div className="mx-auto w-14 h-14 rounded-full border-4 border-primary border-t-transparent animate-spin" />
-                <div className="text-2xl font-bold uppercase" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Sending your order…</div>
-                <p className="text-lg leading-snug">Please keep this page open until you see your order number.</p>
+                <div id="send-title" className="text-2xl font-bold uppercase" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Sending your order…</div>
+                <p id="send-text" className="text-lg leading-snug">Please keep this page open until you see your order number.</p>
               </>
             ) : (
               <>
-                <div className="text-2xl font-bold uppercase text-red-400" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Not sent yet</div>
-                <p className="text-lg leading-snug">{submitError}</p>
+                <div id="send-title" className="text-2xl font-bold uppercase text-red-400" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>Not sent yet</div>
+                <p id="send-text" className="text-lg leading-snug">{submitError}</p>
                 <button
                   type="button"
                   onClick={submitOrder}
@@ -1143,7 +1181,10 @@ export default function CustomCardOnline() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSubmitError("")}
+                  onClick={() => {
+                    setSubmitError("");
+                    setTimeout(() => submitButtonRef.current?.focus(), 0);
+                  }}
                   className="w-full px-6 py-3 border border-border text-base tracking-widest uppercase"
                   style={{ fontFamily: "'Space Mono', monospace" }}
                 >
@@ -1154,6 +1195,6 @@ export default function CustomCardOnline() {
           </div>
         </div>
       )}
-    </div>
+    </main>
   );
 }
