@@ -32,24 +32,24 @@ const GAMES = [
     name: "One Piece TCG",
     abbr: "OP",
     desc: "Full booster sets and sought-after alternate art leaders.",
-    color: "#2277cc",
+    color: "#4a9be8",
   },
   {
     name: "Disney Lorcana",
     abbr: "LRC",
     desc: "Enchanted cards limited availability.",
-    color: "#338866",
+    color: "#45a880",
   },
 ];
 
 const SHOWS = [
   {
-    name: "Red Rock Collectors Sports & TCG Expo: Holiday After Party",
-    date: "Sunday Dec 27",
-    location: "Scottsdale Stadium, 7408 E Osborn Rd, Scottsdale, AZ 85251",
-    table: "Tables 88-110",
+    name: "Scottsdale TCG Day Out",
+    date: "Saturday Jan 2 & Sunday Jan 3",
+    location: "DoubleTree Resort, 5401 N Scottsdale Rd, Scottsdale, AZ 85250",
+    table: "TBD",
     status: "confirmed",
-    href: "https://www.experiencescottsdale.com/event/red-rock-collectors-sports-%26-tcg-expo%3a-holiday-after-party/374862/",
+    href: "https://cardsandmoretour.com/event/scottsdale-tcg-takeover-2027/",
   },
     {
     name: "The Cactus TCG Show",
@@ -88,11 +88,13 @@ const SERVICES = [
     icon: Tag,
     label: "Sell",
     desc: "Competitive prices on singles, lots, and sealed product. Walk-ins welcome at shows.",
+    href: "#contact",
   },
   {
     icon: RefreshCw,
     label: "Trade",
     desc: "We love to trade. Bring your binders to our table or reach out and let’s make a deal.",
+    href: "#contact",
   },
 ];
 
@@ -143,8 +145,15 @@ if (path === "/customcard") {
       className="min-h-screen bg-background text-foreground overflow-x-hidden"
       style={{ fontFamily: "'Outfit', sans-serif" }}
     >
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-3 focus:bg-primary focus:text-primary-foreground"
+      >
+        Skip to content
+      </a>
+
       {/* NAV */}
-      <nav className="fixed top-0 left-0 right-0 z-50 border-b border-border bg-background/90 backdrop-blur-sm">
+      <nav aria-label="Main" className="fixed top-0 left-0 right-0 z-50 border-b border-border bg-background/90 backdrop-blur-sm">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <ImageWithFallback
@@ -181,14 +190,16 @@ if (path === "/customcard") {
           <button
             className="md:hidden text-foreground/70 hover:text-foreground transition-colors"
             onClick={() => setMenuOpen(!menuOpen)}
-            aria-label="Toggle menu"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
+            aria-controls="mobile-menu"
           >
             {menuOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
 
         {menuOpen && (
-          <div className="md:hidden border-t border-border bg-background px-6 py-5 flex flex-col gap-5">
+          <div id="mobile-menu" className="md:hidden border-t border-border bg-background px-6 py-5 flex flex-col gap-5">
             {[
               { label: "Shows", href: "#shows" },
               { label: "Inventory", href: "#inventory" },
@@ -209,6 +220,7 @@ if (path === "/customcard") {
         )}
       </nav>
 
+      <main id="main" tabIndex={-1} className="focus:outline-none">
       {/* HERO */}
       <section className="relative min-h-screen flex items-center pt-10 overflow-hidden">
         <div
@@ -320,7 +332,7 @@ if (path === "/customcard") {
     <div key={i} className="bg-background hover:bg-card transition-colors group">
       <div className="px-8 py-6 grid grid-cols-1 lg:grid-cols-[140px_minmax(0,1fr)_380px_120px] gap-6 items-center">
         <div className="flex items-center gap-2">
-          <Calendar size={11} className="text-primary shrink-0" />
+          <Calendar aria-hidden="true" size={11} className="text-primary shrink-0" />
           <span className="text-xs tracking-wider text-primary" style={{ fontFamily: "'Space Mono', monospace" }}>
             {show.date}
           </span>
@@ -328,24 +340,26 @@ if (path === "/customcard") {
 
         {/* Conditional link for the show name */}
         {show.href ? (
+          <h3 className="min-w-0">
           <a 
             href={show.href} 
             target="_blank" 
             rel="noopener noreferrer" 
-            className="text-xl font-bold uppercase truncate hover:text-primary transition-colors"
+            className="text-xl font-bold uppercase break-words hover:text-primary transition-colors"
             style={{ fontFamily: "'Chakra Petch', sans-serif" }}
           >
             {show.name}
           </a>
+          </h3>
         ) : (
-          <h3 className="text-xl font-bold uppercase truncate" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>
+          <h3 className="text-xl font-bold uppercase break-words" style={{ fontFamily: "'Chakra Petch', sans-serif" }}>
             {show.name}
           </h3>
         )}
 
         <div className="flex items-center gap-2">
-          <MapPin size={11} className="text-muted-foreground shrink-0" />
-          <span className="text-xs text-muted-foreground tracking-wide truncate" style={{ fontFamily: "'Space Mono', monospace" }}>
+          <MapPin aria-hidden="true" size={11} className="text-muted-foreground shrink-0" />
+          <span className="text-xs text-muted-foreground tracking-wide" style={{ fontFamily: "'Space Mono', monospace" }}>
             {show.location}
           </span>
         </div>
@@ -355,7 +369,7 @@ if (path === "/customcard") {
             style={{
               fontFamily: "'Space Mono', monospace", 
               borderColor: show.table === "TBD" ? "rgba(255,255,255,0.12)" : "rgba(181,255,0,0.4)", 
-              color: show.table === "TBD" ? "#7878a0" : "#b5ff00"
+              color: show.table === "TBD" ? "#8c8cb4" : "#b5ff00"
             }}
           >
             {show.table}
@@ -396,9 +410,9 @@ if (path === "/customcard") {
             {SERVICES.map(({ icon: Icon, label, desc, href }) => (
               <a
                 key={label}
-                href={href || "#"}
-                target={href ? "_blank" : undefined}
-                rel={href ? "noopener noreferrer" : undefined}
+                href={href}
+                target={href.startsWith("http") ? "_blank" : undefined}
+                rel={href.startsWith("http") ? "noopener noreferrer" : undefined}
                 className="bg-background p-10 hover:bg-card transition-colors group block"
               >
                 <Icon
@@ -503,7 +517,7 @@ if (path === "/customcard") {
             ))}
           </div>
           <p
-            className="mt-6 text-xs text-muted-foreground/60 tracking-wide"
+            className="mt-6 text-xs text-muted-foreground tracking-wide"
             style={{ fontFamily: "'Space Mono', monospace" }}
           >
             Don't see your game? Ask at the table — inventory varies by show.
@@ -578,6 +592,7 @@ if (path === "/customcard") {
               news about the shop.
             </p>
 
+            <div aria-live="polite">
             {subscribed ? (
               <div
                 className="flex items-center gap-3 p-5 border"
@@ -586,7 +601,7 @@ if (path === "/customcard") {
                   background: "rgba(181,255,0,0.05)",
                 }}
               >
-                <Mail size={14} className="text-primary shrink-0" />
+                <Mail aria-hidden="true" size={14} className="text-primary shrink-0" />
                 <span
                   className="text-sm tracking-wider text-primary"
                   style={{ fontFamily: "'Space Mono', monospace" }}
@@ -598,11 +613,13 @@ if (path === "/customcard") {
               <form onSubmit={handleSubscribe} className="flex">
                 <input
                   type="email"
+                  aria-label="Email address"
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="your@email.com"
                   required
-                  className="flex-1 px-4 py-3 bg-card border border-border border-r-0 text-sm text-foreground placeholder:text-muted-foreground/40 focus:outline-none focus:border-primary/40 transition-colors"
+                  className="flex-1 px-4 py-3 bg-card border border-foreground/45 border-r-0 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary transition-colors"
                   style={{ fontFamily: "'Space Mono', monospace" }}
                 />
                 <button
@@ -614,6 +631,7 @@ if (path === "/customcard") {
                 </button>
               </form>
             )}
+            </div>
           </div>
 
           {/* Contact */}
@@ -680,6 +698,8 @@ if (path === "/customcard") {
         </div>
       </section>
 
+      </main>
+
       {/* FOOTER */}
       <footer className="border-t border-border py-10">
         <div className="max-w-7xl mx-auto px-6 flex flex-col md:flex-row items-center justify-between gap-5">
@@ -690,7 +710,7 @@ if (path === "/customcard") {
               className="h-5 w-auto object-contain invert opacity-40"
             />
             <span
-              className="text-[10px] tracking-widest uppercase text-muted-foreground/50"
+              className="text-[10px] tracking-widest uppercase text-muted-foreground"
               style={{ fontFamily: "'Space Mono', monospace" }}
             >
               In The Fold TCG by Sixfold Holdings
@@ -699,13 +719,13 @@ if (path === "/customcard") {
           <div className="flex items-center gap-6">
             <a
               href="/privacy"
-              className="text-[10px] tracking-wider text-muted-foreground/50 hover:text-foreground transition-colors"
+              className="text-[10px] tracking-wider text-muted-foreground hover:text-foreground transition-colors"
               style={{ fontFamily: "'Space Mono', monospace" }}
             >
               Privacy Policy
             </a>
             <div
-              className="text-[10px] text-muted-foreground/30 tracking-wider"
+              className="text-[10px] text-muted-foreground tracking-wider"
               style={{ fontFamily: "'Space Mono', monospace" }}
             >
               © 2026 In The Fold TCG. All rights reserved.

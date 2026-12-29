@@ -1,9 +1,13 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ExternalLink, Instagram, Globe, Wand2 } from 'lucide-react';
 import { ImageWithFallback } from '../components/figma/ImageWithFallback';
 import logo from "@/imports/websitelogo.svg";
 
 export function Links() {
+  useEffect(() => {
+    document.title = 'In The Fold TCG - Links';
+  }, []);
+
   const links = [
     {
       title: 'Instagram',
@@ -29,7 +33,7 @@ export function Links() {
   ];
 
   return (
-    <div
+    <main
       style={{
         minHeight: '100vh',
         background: '#0a0a0a',
@@ -140,9 +144,9 @@ export function Links() {
         })}
       </div>
 
-      <p style={{ marginTop: 40, fontSize: 11, color: '#555' }}>
+      <p style={{ marginTop: 40, fontSize: 11, color: '#999' }}>
         © {new Date().getFullYear()} Sixfold Holdings LLC. All rights reserved.
       </p>
-    </div>
+    </main>
   );
 }
