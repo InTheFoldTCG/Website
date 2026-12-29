@@ -567,7 +567,7 @@ export default function CustomCardOnline() {
 
             {/* === ORDER TYPE: three tiles across === */}
             <div className="pb-6 border-b border-border">
-              <div id="order-type-label" className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+              <div id="order-type-label" className="block font-semibold text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
                 What are you ordering?
               </div>
               <div role="group" aria-labelledby="order-type-label" className="grid grid-cols-3 gap-2 sm:gap-4">
@@ -616,7 +616,7 @@ export default function CustomCardOnline() {
 
               {/* Card Style */}
               <div>
-                <div id="card-style-label" className="block text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
+                <div id="card-style-label" className="block font-semibold text-[13px] uppercase tracking-wider text-foreground/80 mb-2" style={{ fontFamily: "'Space Mono', monospace" }}>
                   Card Style <span className="text-red-400">*</span>
                 </div>
                 <div role="group" aria-labelledby="card-style-label" className="grid grid-cols-2 gap-4">
@@ -1019,7 +1019,7 @@ export default function CustomCardOnline() {
                   )}
                   <label
                     htmlFor="sticker-qty"
-                    className="block text-[13px] uppercase tracking-wider opacity-90 mb-2"
+                    className="block text-[13px] uppercase tracking-wider mb-2"
                     style={{ fontFamily: "'Space Mono', monospace" }}
                   >
                     Extra Sheets: <WasPrice />${EXTRA_STICKER_SHEET_PRICE} each
