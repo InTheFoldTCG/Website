@@ -75,6 +75,14 @@ const SHOWS = [
     status: "confirmed",
     href: "https://www.ontreasure.com/events/the-arizona-hobby-expo-2-01232027?booth=89&page=sv",
   },
+  {
+    name: "The Cactus TCG Show",
+    date: "Saturday Mar 6 & Sunday Mar 7",
+    location: "Arizona Athletic Grounds, Fieldhouse C, 6321 S Ellsworth Rd, Mesa, AZ 85212",
+    table: "Tables 245-246",
+    status: "confirmed",
+    href: "https://www.eventbrite.com/e/the-cactus-tcg-show-az-athletic-grounds-tickets-2007750323264",
+  },
 ];
 
 const SERVICES = [
