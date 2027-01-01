@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 
 // Shown at the top of all three policy pages. Change it whenever the wording changes.
-const EFFECTIVE_DATE = "December 29, 2026";
+const EFFECTIVE_DATE = "January 1, 2027";
 const EMAIL = "info@inthefoldtcg.com";
 
 // Footer links used on every page
@@ -130,7 +130,11 @@ export function OrderPolicy() {
           <li>Only send photos and text you own or have permission to use.</li>
           <li>If a photo shows someone else, make sure they are okay with it. For a child, you must be the parent or guardian, or have their permission.</li>
           <li>We may turn down content that is illegal, hateful, sexual, or that belongs to someone else.</li>
-          <li>We will not post your photo or finished item publicly unless you say we can.</li>
+          <li>
+            If you check the box on the order form, we can use your photo and finished item in photos and videos on social media and
+            our website, such as a video of us making it or showing it at a show. It&rsquo;s optional and doesn&rsquo;t change your
+            order. If you change your mind, email <Email /> and we won&rsquo;t use it in anything new.
+          </li>
           <li>If you are under 18, please have a parent or guardian place the order.</li>
         </ul>
       </Section>
@@ -178,6 +182,7 @@ export function PrivacyPolicy() {
       <Section title="How we use it">
         <ul className={LIST}>
           <li>To make, invoice, ship or hand over your order, and to contact you about it.</li>
+          <li>To feature your photo and finished item on social media and our website, if you checked that box on your order.</li>
           <li>To send show updates, if you signed up. Email us any time to be taken off the list.</li>
           <li>To answer questions, keep business and tax records, and keep the site secure.</li>
         </ul>

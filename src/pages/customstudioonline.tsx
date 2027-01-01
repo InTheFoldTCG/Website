@@ -107,6 +107,7 @@ function SlabIcon() {
 
 // Where a customer's half-finished order is kept on their own phone (so opening the camera can't wipe it)
 const SAVE_KEY = "itf-custom-studio-online-v2";
+const CONTENT_OK_NOTE = "OK TO POST (photo + item)";
 
 // "Slab + Holo (Stars) + Magnetic Holder": used on the sheet and in the live preview
 const describeFinish = (slab: boolean, holo: boolean, holder: boolean, pattern = "", grade = "") =>
@@ -142,6 +143,7 @@ export default function CustomCardOnline() {
   const [attackName, setAttackName] = useState("");
   const [hp, setHp] = useState(""); // HP on the card: numbers only, up to 4 digits
   const [photo, setPhoto] = useState<File | null>(null);
+  const [contentOk, setContentOk] = useState(false); // optional: may we post their photo / item?
   const [hasHolo, setHasHolo] = useState(false);
   const [hasHolder, setHasHolder] = useState(false);
   const [holoPattern, setHoloPattern] = useState(""); // Hearts, Stars, Rainbow or Prism once holo is on
@@ -197,6 +199,7 @@ export default function CustomCardOnline() {
         setCardName(d.cardName || "");
         setAttackName(d.attackName || "");
         setHp(d.hp || "");
+        setContentOk(d.contentOk === true);
         setHasHolo(!!d.hasHolo);
         setHoloPattern(d.holoPattern || "");
         setHasHolder(!!d.hasHolder);
@@ -218,10 +221,10 @@ export default function CustomCardOnline() {
     try {
       localStorage.setItem(
         SAVE_KEY,
-        JSON.stringify({ orderType, cardType, customerName, customerPhone, customerEmail, street, apt, city, stateRegion, zip, notes, deliveryMethod, grade, dupGrade, pokemonType, cardName, attackName, hp, hasHolo, holoPattern, hasHolder, hasDuplicate, dupHolo, dupHoloPattern, dupHolder, dupIsSlab, bundle, stickerQty })
+        JSON.stringify({ orderType, cardType, customerName, customerPhone, customerEmail, street, apt, city, stateRegion, zip, notes, deliveryMethod, grade, dupGrade, pokemonType, cardName, attackName, hp, hasHolo, holoPattern, hasHolder, hasDuplicate, dupHolo, dupHoloPattern, dupHolder, dupIsSlab, bundle, stickerQty, contentOk })
       );
     } catch {}
-  }, [restored, submitted, orderType, cardType, customerName, customerPhone, customerEmail, street, apt, city, stateRegion, zip, notes, deliveryMethod, grade, dupGrade, pokemonType, cardName, attackName, hp, hasHolo, holoPattern, hasHolder, hasDuplicate, dupHolo, dupHoloPattern, dupHolder, dupIsSlab, bundle, stickerQty]);
+  }, [restored, submitted, orderType, cardType, customerName, customerPhone, customerEmail, street, apt, city, stateRegion, zip, notes, deliveryMethod, grade, dupGrade, pokemonType, cardName, attackName, hp, hasHolo, holoPattern, hasHolder, hasDuplicate, dupHolo, dupHoloPattern, dupHolder, dupIsSlab, bundle, stickerQty, contentOk]);
 
   // Move keyboard / screen reader focus to whichever screen just appeared
   const overlayOpen = isSubmitting || !!submitError;
@@ -352,7 +355,9 @@ export default function CustomCardOnline() {
           shipTo: isPickup
             ? `PICKUP at ${PICKUP_SHOW} (${PICKUP_DETAILS})`
             : `${customerName}, ${street}${apt ? " " + apt : ""}, ${city}, ${stateRegion} ${zip}`,
-          notes: notes,
+          // Also written into Notes so it shows on the order sheet without a new column
+          contentOk: contentOk ? "Yes" : "No",
+          notes: [contentOk ? CONTENT_OK_NOTE : "", notes].filter(Boolean).join(" | "),
           itemsTotal: itemsTotal,
           shipping: shippingCost,
           orderType: isSticker ? "Sticker Sheet" : isSlab ? "Custom Slab" : "Custom Card",
@@ -1053,6 +1058,24 @@ export default function CustomCardOnline() {
               <textarea rows={3} id="order-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Anything we should know? Gift note, special request, questions..." className="w-full px-4 py-3 bg-background border border-foreground/45 text-base text-foreground focus:outline-none focus:border-primary" style={{ fontFamily: "'Space Mono', monospace" }} />
             </div>
 
+            {/* === CONTENT PERMISSION: optional and never pre-checked === */}
+            <label htmlFor="content-ok" className={`flex items-start gap-3.5 p-4 border cursor-pointer transition-all ${contentOk ? "border-primary bg-primary/10" : "border-border bg-background hover:border-primary/40"}`}>
+              <input
+                id="content-ok"
+                type="checkbox"
+                checked={contentOk}
+                onChange={(e) => setContentOk(e.target.checked)}
+                className="w-5 h-5 mt-0.5 shrink-0 accent-[#b5ff00]"
+              />
+              <span>
+                <span className="block text-base font-bold">Yes, you can feature my order (optional)</span>
+                <span className="block text-[13px] leading-relaxed text-foreground/90 mt-1">
+                  In The Fold TCG can use my photo and finished item in photos and videos on social media and its website, like a
+                  video of it being made or on display at a show. Anyone in my photo (or their parent, if under 18) is okay with this.
+                </span>
+              </span>
+            </label>
+
             {/* === ORDER TERMS: shown before Place Order === */}
             <p className="text-[13px] leading-relaxed text-foreground/90">
               <strong>All custom orders are final sale: no refunds.</strong> By placing an order, you agree to our{" "}
@@ -1145,6 +1168,7 @@ export default function CustomCardOnline() {
                 setSubmitted(false);
                 setSubmittedOrder(null);
                 setPhoto(null);
+                setContentOk(false);
                 setHasDuplicate(false);
                 setHasHolo(false);
                 setHoloPattern("");

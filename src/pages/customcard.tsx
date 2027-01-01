@@ -81,6 +81,7 @@ function SlabIcon() {
 
 // Where a customer's half-finished order is kept on their own phone (so opening the camera can't wipe it)
 const SAVE_KEY = "itf-custom-studio-v1";
+const CONTENT_OK_NOTE = "OK TO POST (photo + item)";
 
 // "Slab + Holo (Stars) + Magnetic Holder": used on the sheet and in the live preview
 const describeFinish = (slab: boolean, holo: boolean, holder: boolean, pattern = "") =>
@@ -105,6 +106,7 @@ export default function CustomCard() {
   const [attackName, setAttackName] = useState("");
   const [hp, setHp] = useState(""); // HP on the card: numbers only, up to 4 digits
   const [photo, setPhoto] = useState<File | null>(null);
+  const [contentOk, setContentOk] = useState(false); // optional: may we post their photo / item?
   const [hasHolo, setHasHolo] = useState(false);
   const [hasHolder, setHasHolder] = useState(false);
   const [holoPattern, setHoloPattern] = useState(""); // Hearts, Stars, Rainbow or Prism once holo is on
@@ -146,6 +148,7 @@ export default function CustomCard() {
         setCardName(d.cardName || "");
         setAttackName(d.attackName || "");
         setHp(d.hp || "");
+        setContentOk(d.contentOk === true);
         setHasHolo(!!d.hasHolo);
         setHoloPattern(d.holoPattern || "");
         setHasHolder(!!d.hasHolder);
@@ -167,10 +170,10 @@ export default function CustomCard() {
     try {
       localStorage.setItem(
         SAVE_KEY,
-        JSON.stringify({ orderType, cardType, customerName, customerPhone, pokemonType, cardName, attackName, hp, hasHolo, holoPattern, hasHolder, hasDuplicate, dupHolo, dupHoloPattern, dupHolder, dupIsSlab, bundle, stickerQty })
+        JSON.stringify({ orderType, cardType, customerName, customerPhone, pokemonType, cardName, attackName, hp, hasHolo, holoPattern, hasHolder, hasDuplicate, dupHolo, dupHoloPattern, dupHolder, dupIsSlab, bundle, stickerQty, contentOk })
       );
     } catch {}
-  }, [restored, submitted, orderType, cardType, customerName, customerPhone, pokemonType, cardName, attackName, hp, hasHolo, holoPattern, hasHolder, hasDuplicate, dupHolo, dupHoloPattern, dupHolder, dupIsSlab, bundle, stickerQty]);
+  }, [restored, submitted, orderType, cardType, customerName, customerPhone, pokemonType, cardName, attackName, hp, hasHolo, holoPattern, hasHolder, hasDuplicate, dupHolo, dupHoloPattern, dupHolder, dupIsSlab, bundle, stickerQty, contentOk]);
 
   const isSticker = orderType === "sticker";
   const isSlab = orderType === "slab";
@@ -290,6 +293,9 @@ export default function CustomCard() {
                 ? `${plural(stickerSheets, "sheet")} (${styleLabel})`
                 : plural(stickerSheets, "sheet")
               : "",
+          // Also written into Notes so it shows on the order sheet without a new column
+          contentOk: contentOk ? "Yes" : "No",
+          notes: contentOk ? CONTENT_OK_NOTE : "",
           breakdown: breakdown,
           orderTotal: totalPrice,
           fileData: fileData,
@@ -859,6 +865,24 @@ export default function CustomCard() {
               )}
             </div>
 
+            {/* === CONTENT PERMISSION: optional and never pre-checked === */}
+            <label htmlFor="content-ok" className={`flex items-start gap-3.5 p-4 border cursor-pointer transition-all ${contentOk ? "border-primary bg-primary/10" : "border-border bg-background hover:border-primary/40"}`}>
+              <input
+                id="content-ok"
+                type="checkbox"
+                checked={contentOk}
+                onChange={(e) => setContentOk(e.target.checked)}
+                className="w-5 h-5 mt-0.5 shrink-0 accent-[#b5ff00]"
+              />
+              <span>
+                <span className="block text-base font-bold">Yes, you can feature my order (optional)</span>
+                <span className="block text-[13px] leading-relaxed text-foreground/90 mt-1">
+                  In The Fold TCG can use my photo and finished item in photos and videos on social media and its website, like a
+                  video of it being made or on display at a show. Anyone in my photo (or their parent, if under 18) is okay with this.
+                </span>
+              </span>
+            </label>
+
             {/* STICKY TOTAL & SUBMIT BAR: always visible at the bottom of the phone screen */}
             <div
               className="sticky bottom-0 z-30 -mx-4 sm:-mx-8 md:-mx-10 px-4 sm:px-8 md:px-10 pt-3 bg-card/95 backdrop-blur border-t border-border shadow-[0_-8px_20px_rgba(0,0,0,0.45)]"
@@ -928,6 +952,7 @@ export default function CustomCard() {
                 setSubmitted(false);
                 setSubmittedOrder(null);
                 setPhoto(null);
+                setContentOk(false);
                 setHasDuplicate(false);
                 setHasHolo(false);
                 setHoloPattern("");
