@@ -1068,10 +1068,11 @@ export default function CustomCardOnline() {
                 className="w-5 h-5 mt-0.5 shrink-0 accent-[#b5ff00]"
               />
               <span>
-                <span className="block text-base font-bold">Yes, you can feature my order (optional)</span>
+                <span className="block text-base font-bold">Make my order famous! (optional)</span>
                 <span className="block text-[13px] leading-relaxed text-foreground/90 mt-1">
-                  In The Fold TCG can use my photo and finished item in photos and videos on social media and its website, like a
-                  video of it being made or on display at a show. Anyone in my photo (or their parent, if under 18) is okay with this.
+                  Yes, In The Fold TCG can show off my photo and finished item on social media and its website. Think
+                  behind-the-scenes videos of it being made, or a star moment at a show! Everyone in my photo (or their parent, if
+                  under 18) is in on the fun and okay with this.
                 </span>
               </span>
             </label>
